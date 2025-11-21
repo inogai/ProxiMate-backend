@@ -193,19 +193,12 @@ async def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Update fields manually to avoid potential issues
-    if user_update.username is not None:
-        user.username = user_update.username
-    if user_update.school is not None:
-        user.school = user_update.school
-    if user_update.major is not None:
-        user.major = user_update.major
-    if user_update.interests is not None:
-        user.interests = user_update.interests
-    if user_update.bio is not None:
-        user.bio = user_update.bio
-    if user_update.avatar_url is not None:
-        user.avatar_url = user_update.avatar_url
+    # Get only the fields that were explicitly set in the request
+    update_data = user_update.model_dump(exclude_unset=True)
+
+    # Update only the fields that were provided
+    for field, value in update_data.items():
+        setattr(user, field, value)
 
     session.add(user)
     session.commit()

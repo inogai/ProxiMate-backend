@@ -34,6 +34,8 @@ class UserUpdate(SQLModel):
     bio: str | None = None
     avatar_url: str | None = None
 
+    model_config = {"extra": "forbid"}
+
 
 class UserRead(UserBase):
     id: int
