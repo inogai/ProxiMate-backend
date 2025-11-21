@@ -5,6 +5,11 @@ from datetime import datetime, timezone
 
 class UserBase(SQLModel):
     username: Annotated[str, Field(index=True, unique=True)]
+    school: Annotated[str, Field(default="")]
+    major: Annotated[str, Field(default="")]
+    interests: Annotated[str, Field(default="")]
+    bio: Annotated[str, Field(default="")]
+    avatar_url: Annotated[str | None, Field(default=None)] = None
 
 
 def get_utc_now() -> datetime:
@@ -18,6 +23,15 @@ class User(UserBase, table=True):
 
 class UserCreate(UserBase):
     pass
+
+
+class UserUpdate(SQLModel):
+    username: Annotated[str | None, Field(default=None)] = None
+    school: Annotated[str | None, Field(default=None)] = None
+    major: Annotated[str | None, Field(default=None)] = None
+    interests: Annotated[str | None, Field(default=None)] = None
+    bio: Annotated[str | None, Field(default=None)] = None
+    avatar_url: Annotated[str | None, Field(default=None)] = None
 
 
 class UserRead(UserBase):

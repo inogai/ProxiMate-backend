@@ -6,6 +6,7 @@ from typing import Annotated
 from models import (
     User,
     UserCreate,
+    UserUpdate,
     UserRead,
     Location,
     LocationCreate,
@@ -71,6 +72,24 @@ async def get_user(
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+@app.put("/users/{user_id}", response_model=UserRead)
+async def update_user(
+    user_id: int,
+    user_update: UserUpdate,
+    session: Annotated[Session, Depends(get_session)],
+):
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user = user.sqlmodel_update(user_update)
+
+    session.add(user)
+    session.commit()
+    session.refresh(user)
     return user
 
 
