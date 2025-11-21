@@ -15,13 +15,26 @@ from models import (
     UserRead,
     UserReadWithDistance,
     Location,
+    LocationBase,
     LocationCreate,
     LocationRead,
+    Activity,
+    ActivityCreate,
+    ActivityRead,
+    Invitation,
+    InvitationCreate,
+    InvitationRead,
+    ChatRoom,
+    ChatRoomBase,
+    ChatRoomRead,
+    ChatMessage,
+    ChatMessageCreate,
+    ChatMessageRead,
     create_db_and_tables,
     get_session,
     haversine_distance,
 )
-from sqlmodel import Session, select, desc
+from sqlmodel import Session, select, desc, Field, SQLModel
 from urllib.parse import urlparse
 
 
@@ -349,6 +362,31 @@ async def get_batch_locations(
     return locations
 
 
+@app.post("/users/{user_id}/location", response_model=LocationRead)
+async def update_user_location(
+    user_id: int,
+    location: LocationBase,
+    session: Annotated[Session, Depends(get_session)],
+):
+    # Verify user exists
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Create new location for user
+    db_location = Location.model_validate(
+        {
+            "user_id": user_id,
+            "latitude": location.latitude,
+            "longitude": location.longitude,
+        }
+    )
+    session.add(db_location)
+    session.commit()
+    session.refresh(db_location)
+    return db_location
+
+
 @app.post("/locations/", response_model=LocationRead)
 async def create_location(
     location: LocationCreate, session: Annotated[Session, Depends(get_session)]
@@ -375,6 +413,258 @@ async def get_user_locations(
     )
     locations = session.exec(statement).all()
     return locations
+
+
+# Activity endpoints
+@app.get("/activities", response_model=list[ActivityRead])
+async def get_activities(
+    session: Annotated[Session, Depends(get_session)],
+):
+    activities = session.exec(select(Activity)).all()
+    return activities
+
+
+@app.post("/activities", response_model=ActivityRead)
+async def create_activity(
+    activity: ActivityCreate,
+    session: Annotated[Session, Depends(get_session)],
+):
+    db_activity = Activity.model_validate(activity)
+    session.add(db_activity)
+    session.commit()
+    session.refresh(db_activity)
+    return db_activity
+
+
+@app.delete("/activities/{activity_id}")
+async def delete_activity(
+    activity_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    activity = session.get(Activity, activity_id)
+    if not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+
+    session.delete(activity)
+    session.commit()
+    return {"message": "Activity deleted successfully"}
+
+
+# Invitation endpoints
+@app.get("/invitations", response_model=list[InvitationRead])
+async def get_invitations(
+    session: Annotated[Session, Depends(get_session)],
+    user_id: Annotated[int, Query(description="User ID to get invitations for")],
+):
+    # Get invitations where user is either sender or receiver
+    statement = select(Invitation).where(
+        (Invitation.sender_id == user_id) | (Invitation.receiver_id == user_id)
+    )
+    invitations = session.exec(statement).all()
+    return invitations
+
+
+@app.post("/invitations", response_model=InvitationRead)
+async def create_invitation(
+    invitation: InvitationCreate,
+    session: Annotated[Session, Depends(get_session)],
+):
+    # Verify sender and receiver exist
+    sender = session.get(User, invitation.sender_id)
+    receiver = session.get(User, invitation.receiver_id)
+    activity = session.get(Activity, invitation.activity_id)
+
+    if not sender:
+        raise HTTPException(status_code=404, detail="Sender not found")
+    if not receiver:
+        raise HTTPException(status_code=404, detail="Receiver not found")
+    if not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+
+    db_invitation = Invitation.model_validate(invitation)
+    session.add(db_invitation)
+    session.commit()
+    session.refresh(db_invitation)
+    return db_invitation
+
+
+@app.put("/invitations/{invitation_id}/accept", response_model=InvitationRead)
+async def accept_invitation(
+    invitation_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    invitation = session.get(Invitation, invitation_id)
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+
+    invitation.status = "accepted"
+    session.add(invitation)
+    session.commit()
+    session.refresh(invitation)
+    return invitation
+
+
+@app.put("/invitations/{invitation_id}/decline", response_model=InvitationRead)
+async def decline_invitation(
+    invitation_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    invitation = session.get(Invitation, invitation_id)
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+
+    invitation.status = "declined"
+    session.add(invitation)
+    session.commit()
+    session.refresh(invitation)
+    return invitation
+
+
+@app.put("/invitations/{invitation_id}/chat-opened", response_model=InvitationRead)
+async def mark_chat_opened(
+    invitation_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    invitation = session.get(Invitation, invitation_id)
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+
+    invitation.chat_opened = True
+    session.add(invitation)
+    session.commit()
+    session.refresh(invitation)
+    return invitation
+
+
+@app.put(
+    "/invitations/{invitation_id}/collect-name-card", response_model=InvitationRead
+)
+async def collect_name_card(
+    invitation_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    invitation = session.get(Invitation, invitation_id)
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+
+    invitation.name_card_collected = True
+    session.add(invitation)
+    session.commit()
+    session.refresh(invitation)
+    return invitation
+
+
+@app.put("/invitations/{invitation_id}/not-good-match", response_model=InvitationRead)
+async def mark_not_good_match(
+    invitation_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    invitation = session.get(Invitation, invitation_id)
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+
+    invitation.status = "not_good_match"
+    session.add(invitation)
+    session.commit()
+    session.refresh(invitation)
+    return invitation
+
+
+# ChatRoom endpoints
+@app.post("/chatrooms", response_model=ChatRoomRead)
+async def create_chatroom(
+    chatroom: ChatRoomBase,
+    session: Annotated[Session, Depends(get_session)],
+):
+    # Verify peer user exists
+    peer = session.get(User, chatroom.peer_id)
+    if not peer:
+        raise HTTPException(status_code=404, detail="Peer user not found")
+
+    db_chatroom = ChatRoom.model_validate(chatroom)
+    session.add(db_chatroom)
+    session.commit()
+    session.refresh(db_chatroom)
+    return db_chatroom
+
+
+@app.get("/chatrooms", response_model=list[ChatRoomRead])
+async def get_chatrooms(
+    session: Annotated[Session, Depends(get_session)],
+    user_id: Annotated[int, Query(description="User ID to get chat rooms for")],
+):
+    # Get chat rooms where user is a participant
+    # Note: This is a simplified approach. In a real app, you'd have a proper user_chatroom join table
+    chatrooms = session.exec(select(ChatRoom)).all()
+    return chatrooms
+
+
+@app.get("/chatrooms/{chatroom_id}", response_model=ChatRoomRead)
+async def get_chatroom(
+    chatroom_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    chatroom = session.get(ChatRoom, chatroom_id)
+    if not chatroom:
+        raise HTTPException(status_code=404, detail="Chat room not found")
+    return chatroom
+
+
+@app.get("/chatrooms/{chatroom_id}/messages", response_model=list[ChatMessageRead])
+async def get_chat_messages(
+    chatroom_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    # Verify chat room exists
+    chatroom = session.get(ChatRoom, chatroom_id)
+    if not chatroom:
+        raise HTTPException(status_code=404, detail="Chat room not found")
+
+    # Get messages for this chat room
+    statement = (
+        select(ChatMessage)
+        .where(ChatMessage.chat_room_id == chatroom_id)
+        .order_by(desc(ChatMessage.timestamp))
+    )
+    messages = session.exec(statement).all()
+    return messages
+
+
+class ChatMessageCreateRequest(SQLModel):
+    sender_id: int
+    text: str
+    is_mine: Annotated[bool, Field(default=False)]
+
+
+@app.post("/chatrooms/{chatroom_id}/messages", response_model=ChatMessageRead)
+async def send_chat_message(
+    chatroom_id: str,
+    message: ChatMessageCreateRequest,
+    session: Annotated[Session, Depends(get_session)],
+):
+    # Verify chat room exists
+    chatroom = session.get(ChatRoom, chatroom_id)
+    if not chatroom:
+        raise HTTPException(status_code=404, detail="Chat room not found")
+
+    # Verify sender exists
+    sender = session.get(User, message.sender_id)
+    if not sender:
+        raise HTTPException(status_code=404, detail="Sender not found")
+
+    # Create message with chat room ID
+    db_message = ChatMessage.model_validate(
+        {
+            "chat_room_id": chatroom_id,
+            "sender_id": message.sender_id,
+            "text": message.text,
+            "is_mine": message.is_mine,
+        }
+    )
+    session.add(db_message)
+    session.commit()
+    session.refresh(db_message)
+    return db_message
 
 
 @app.get("/visualize", response_class=HTMLResponse)

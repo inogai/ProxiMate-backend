@@ -1,7 +1,9 @@
-from sqlmodel import SQLModel, Field, Session, create_engine
-from typing import Annotated
-from datetime import datetime, timezone
 import math
+import uuid
+from datetime import datetime, timezone
+from typing import Annotated
+
+from sqlmodel import Field, Session, SQLModel, create_engine
 
 
 class UserBase(SQLModel):
@@ -33,8 +35,6 @@ class UserUpdate(SQLModel):
     interests: str | None = None
     bio: str | None = None
     avatar_url: str | None = None
-
-    model_config = {"extra": "forbid"}
 
 
 class UserRead(UserBase):
@@ -96,6 +96,91 @@ engine = create_engine(DATABASE_URL)
 
 def create_db_and_tables():
     SQLModel.metadata.create_all(engine)
+
+
+# New models for social dining features
+
+
+class ActivityBase(SQLModel):
+    name: str
+    description: str
+
+
+class Activity(ActivityBase, table=True):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
+    created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
+
+
+class ActivityCreate(ActivityBase):
+    pass
+
+
+class ActivityRead(ActivityBase):
+    id: str
+    created_at: datetime
+
+
+class InvitationBase(SQLModel):
+    sender_id: int
+    receiver_id: int
+    activity_id: str
+    restaurant: str
+    status: Annotated[str, Field(default="pending")]  # pending, accepted, declined
+    ice_breakers: Annotated[str, Field(default="[]")]  # Store as JSON string
+    sent_by_me: Annotated[bool, Field(default=False)]
+    name_card_collected: Annotated[bool, Field(default=False)]
+    chat_opened: Annotated[bool, Field(default=False)]
+
+
+class Invitation(InvitationBase, table=True):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
+    created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
+
+
+class InvitationCreate(InvitationBase):
+    pass
+
+
+class InvitationRead(InvitationBase):
+    id: str
+    created_at: datetime
+
+
+class ChatRoomBase(SQLModel):
+    peer_id: int
+    peer_name: str
+    restaurant: str
+
+
+class ChatRoom(ChatRoomBase, table=True):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
+    created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
+
+
+class ChatRoomRead(ChatRoomBase):
+    id: str
+    created_at: datetime
+
+
+class ChatMessageBase(SQLModel):
+    chat_room_id: str
+    sender_id: int
+    text: str
+    is_mine: Annotated[bool, Field(default=False)]
+
+
+class ChatMessage(ChatMessageBase, table=True):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
+    timestamp: Annotated[datetime, Field(default_factory=get_utc_now)]
+
+
+class ChatMessageCreate(ChatMessageBase):
+    pass
+
+
+class ChatMessageRead(ChatMessageBase):
+    id: str
+    timestamp: datetime
 
 
 def get_session():
