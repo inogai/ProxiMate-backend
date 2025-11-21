@@ -1,8 +1,12 @@
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from typing import Annotated, Sequence
+import os
+import uuid
+from PIL import Image
 
 from models import (
     User,
@@ -40,6 +44,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount static files directory
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+# Mount static files directory
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 
 @app.get("/")
@@ -201,6 +211,86 @@ async def update_user(
     session.commit()
     session.refresh(user)
     return user
+
+
+@app.post("/users/{user_id}/avatar", response_model=dict)
+async def upload_avatar(
+    user_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    file: UploadFile = File(...),
+):
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Validate file type
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="File must be an image")
+
+    # Generate unique filename
+    file_extension = file.filename.split(".")[-1] if file.filename else "jpg"
+    unique_filename = f"{uuid.uuid4()}.{file_extension}"
+    file_path = f"uploads/avatars/{unique_filename}"
+
+    # Save file
+    try:
+        with open(file_path, "wb") as buffer:
+            content = await file.read()
+            buffer.write(content)
+
+        # Optional: Resize and optimize image
+        try:
+            with Image.open(file_path) as img:
+                # Resize to max 500x500 while maintaining aspect ratio
+                img.thumbnail((500, 500), Image.Resampling.LANCZOS)
+                img.save(file_path, optimize=True, quality=85)
+        except Exception:
+            # If image processing fails, keep original
+            pass
+
+        # Update user's avatar URL
+        avatar_url = f"/uploads/avatars/{unique_filename}"
+        user.avatar_url = avatar_url
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+
+        return {"message": "Avatar uploaded successfully", "avatar_url": avatar_url}
+
+    except Exception as e:
+        # Clean up file if upload failed
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise HTTPException(
+            status_code=500, detail=f"Failed to upload avatar: {str(e)}"
+        )
+
+
+@app.delete("/users/{user_id}/avatar", response_model=dict)
+async def delete_avatar(
+    user_id: int,
+    session: Annotated[Session, Depends(get_session)],
+):
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if not user.avatar_url:
+        raise HTTPException(status_code=404, detail="No avatar found for this user")
+
+    # Remove file if it exists
+    if user.avatar_url.startswith("/uploads/"):
+        file_path = user.avatar_url[1:]  # Remove leading slash
+        if os.path.exists(file_path):
+            os.remove(file_path)
+
+    # Update user's avatar URL
+    user.avatar_url = None
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    return {"message": "Avatar deleted successfully"}
 
 
 @app.get("/locations/batch", response_model=list[LocationRead])

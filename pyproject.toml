@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.38.0",
     "sqlmodel>=0.0.22",
     "fastapi[standard]>=0.121.3",
+    "pillow>=10.0.0",
 ]
 
 [dependency-groups]
