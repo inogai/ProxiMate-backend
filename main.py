@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File
+from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -22,6 +22,7 @@ from models import (
     haversine_distance,
 )
 from sqlmodel import Session, select, desc
+from urllib.parse import urlparse
 
 
 @asynccontextmanager
@@ -48,8 +49,18 @@ app.add_middleware(
 # Mount static files directory
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
-# Mount static files directory
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+def add_host_to_url(url: str | None, base_url: str) -> str | None:
+    """Add host to URL if it doesn't have one"""
+    if not url:
+        return None
+
+    parsed = urlparse(url)
+    if parsed.scheme:  # URL already has scheme (http/https)
+        return url
+
+    # URL is relative, add host
+    return f"{base_url}{url}"
 
 
 @app.get("/")
@@ -76,6 +87,7 @@ async def create_user(
 
 @app.get("/users/nearby", response_model=list[UserReadWithDistance])
 async def get_nearby_users(
+    request: Request,
     session: Annotated[Session, Depends(get_session)],
     latitude: Annotated[float, Query(description="Current latitude", ge=-90, le=90)],
     longitude: Annotated[
@@ -89,6 +101,8 @@ async def get_nearby_users(
     # Get all users and their latest locations
     users = session.exec(select(User)).all()
     nearby_users = []
+
+    base_url = f"{request.url.scheme}://{request.url.netloc}"
 
     for user in users:
         # Skip users without valid IDs
@@ -117,7 +131,7 @@ async def get_nearby_users(
                     major=user.major,
                     interests=user.interests,
                     bio=user.bio,
-                    avatar_url=user.avatar_url,
+                    avatar_url=add_host_to_url(user.avatar_url, base_url),
                     created_at=user.created_at,
                     distance_km=round(distance, 2),
                 )
@@ -136,6 +150,7 @@ async def get_nearby_users(
 
 @app.get("/users/", response_model=list[UserRead])
 async def get_users(
+    request: Request,
     session: Annotated[Session, Depends(get_session)],
     school: Annotated[str | None, Query(description="Filter by school name")] = None,
     major: Annotated[
@@ -153,6 +168,7 @@ async def get_users(
     statement = select(User)
     all_users = session.exec(statement).all()
 
+    base_url = f"{request.url.scheme}://{request.url.netloc}"
     filtered_users = []
     for user in all_users:
         if school and school.lower() not in user.school.lower():
@@ -161,6 +177,9 @@ async def get_users(
             continue
         if interests and interests.lower() not in user.interests.lower():
             continue
+
+        # Add host to avatar URL if needed
+        user.avatar_url = add_host_to_url(user.avatar_url, base_url)
         filtered_users.append(user)
 
     # Apply pagination
@@ -172,6 +191,7 @@ async def get_users(
 @app.get("/users/{user_id}", response_model=UserRead)
 async def get_user(
     user_id: int,
+    request: Request,
     session: Annotated[
         Session,
         Depends(get_session),
@@ -180,6 +200,11 @@ async def get_user(
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    # Add host to avatar URL if needed
+    base_url = f"{request.url.scheme}://{request.url.netloc}"
+    user.avatar_url = add_host_to_url(user.avatar_url, base_url)
+
     return user
 
 
@@ -209,6 +234,7 @@ async def update_user(
 @app.post("/users/{user_id}/avatar", response_model=dict)
 async def upload_avatar(
     user_id: int,
+    request: Request,
     session: Annotated[Session, Depends(get_session)],
     file: UploadFile = File(...),
 ):
@@ -241,14 +267,21 @@ async def upload_avatar(
             # If image processing fails, keep original
             pass
 
-        # Update user's avatar URL
+        # Update user's avatar URL (store relative URL in database)
         avatar_url = f"/uploads/avatars/{unique_filename}"
         user.avatar_url = avatar_url
         session.add(user)
         session.commit()
         session.refresh(user)
 
-        return {"message": "Avatar uploaded successfully", "avatar_url": avatar_url}
+        # Return full URL for the response
+        base_url = f"{request.url.scheme}://{request.url.netloc}"
+        full_avatar_url = f"{base_url}{avatar_url}"
+
+        return {
+            "message": "Avatar uploaded successfully",
+            "avatar_url": full_avatar_url,
+        }
 
     except Exception as e:
         # Clean up file if upload failed
