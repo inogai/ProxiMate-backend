@@ -1,6 +1,7 @@
 from sqlmodel import SQLModel, Field, Session, create_engine
 from typing import Annotated
 from datetime import datetime, timezone
+import math
 
 
 class UserBase(SQLModel):
@@ -26,12 +27,12 @@ class UserCreate(UserBase):
 
 
 class UserUpdate(SQLModel):
-    username: Annotated[str | None, Field(default=None)] = None
-    school: Annotated[str | None, Field(default=None)] = None
-    major: Annotated[str | None, Field(default=None)] = None
-    interests: Annotated[str | None, Field(default=None)] = None
-    bio: Annotated[str | None, Field(default=None)] = None
-    avatar_url: Annotated[str | None, Field(default=None)] = None
+    username: str | None = None
+    school: str | None = None
+    major: str | None = None
+    interests: str | None = None
+    bio: str | None = None
+    avatar_url: str | None = None
 
 
 class UserRead(UserBase):
@@ -58,6 +59,32 @@ class LocationRead(LocationBase):
     id: int
     user_id: int
     timestamp: datetime
+
+
+class UserReadWithDistance(UserRead):
+    distance_km: float | None = None
+
+
+def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """
+    Calculate the great circle distance between two points
+    on the earth (specified in decimal degrees)
+    """
+    # Convert decimal degrees to radians
+    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+
+    # Haversine formula
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    )
+    c = 2 * math.asin(math.sqrt(a))
+
+    # Radius of earth in kilometers
+    r = 6371
+    return c * r
 
 
 # Database setup

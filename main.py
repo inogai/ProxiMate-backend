@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from contextlib import asynccontextmanager
@@ -9,11 +9,13 @@ from models import (
     UserCreate,
     UserUpdate,
     UserRead,
+    UserReadWithDistance,
     Location,
     LocationCreate,
     LocationRead,
     create_db_and_tables,
     get_session,
+    haversine_distance,
 )
 from sqlmodel import Session, select, desc
 
@@ -62,6 +64,101 @@ async def create_user(
     return db_user
 
 
+@app.get("/users/nearby", response_model=list[UserReadWithDistance])
+async def get_nearby_users(
+    session: Annotated[Session, Depends(get_session)],
+    latitude: Annotated[float, Query(description="Current latitude", ge=-90, le=90)],
+    longitude: Annotated[
+        float, Query(description="Current longitude", ge=-180, le=180)
+    ],
+    radius_km: Annotated[
+        float, Query(description="Search radius in kilometers", ge=0.1, le=1000)
+    ] = 5.0,
+    limit: Annotated[int, Query(description="Maximum results", ge=1, le=100)] = 20,
+):
+    # Get all users and their latest locations
+    users = session.exec(select(User)).all()
+    nearby_users = []
+
+    for user in users:
+        # Skip users without valid IDs
+        if user.id is None:
+            continue
+
+        # Get latest location for this user
+        location_statement = (
+            select(Location)
+            .where(Location.user_id == user.id)
+            .order_by(desc(Location.timestamp))
+            .limit(1)
+        )
+        latest_location = session.exec(location_statement).first()
+
+        if latest_location:
+            distance = haversine_distance(
+                latitude, longitude, latest_location.latitude, latest_location.longitude
+            )
+
+            if distance <= radius_km:
+                user_with_distance = UserReadWithDistance(
+                    id=user.id,
+                    username=user.username,
+                    school=user.school,
+                    major=user.major,
+                    interests=user.interests,
+                    bio=user.bio,
+                    avatar_url=user.avatar_url,
+                    created_at=user.created_at,
+                    distance_km=round(distance, 2),
+                )
+                nearby_users.append(user_with_distance)
+
+    # Sort by distance and limit results
+    nearby_users.sort(key=lambda x: x.distance_km or float("inf"))
+
+    if not nearby_users:
+        raise HTTPException(
+            status_code=404, detail=f"No users found within {radius_km}km radius"
+        )
+
+    return nearby_users[:limit]
+
+
+@app.get("/users/", response_model=list[UserRead])
+async def get_users(
+    session: Annotated[Session, Depends(get_session)],
+    school: Annotated[str | None, Query(description="Filter by school name")] = None,
+    major: Annotated[
+        str | None, Query(description="Filter by major/field of study")
+    ] = None,
+    interests: Annotated[
+        str | None, Query(description="Filter by interests (partial match)")
+    ] = None,
+    limit: Annotated[
+        int, Query(description="Maximum number of results", ge=1, le=1000)
+    ] = 50,
+    offset: Annotated[int, Query(description="Pagination offset", ge=0)] = 0,
+):
+    # Get all users first and filter in memory for simplicity
+    statement = select(User)
+    all_users = session.exec(statement).all()
+
+    filtered_users = []
+    for user in all_users:
+        if school and school.lower() not in user.school.lower():
+            continue
+        if major and major.lower() not in user.major.lower():
+            continue
+        if interests and interests.lower() not in user.interests.lower():
+            continue
+        filtered_users.append(user)
+
+    # Apply pagination
+    start_idx = offset
+    end_idx = start_idx + limit
+    return filtered_users[start_idx:end_idx]
+
+
 @app.get("/users/{user_id}", response_model=UserRead)
 async def get_user(
     user_id: int,
@@ -86,12 +183,54 @@ async def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    user = user.sqlmodel_update(user_update)
+    # Update fields manually to avoid potential issues
+    if user_update.username is not None:
+        user.username = user_update.username
+    if user_update.school is not None:
+        user.school = user_update.school
+    if user_update.major is not None:
+        user.major = user_update.major
+    if user_update.interests is not None:
+        user.interests = user_update.interests
+    if user_update.bio is not None:
+        user.bio = user_update.bio
+    if user_update.avatar_url is not None:
+        user.avatar_url = user_update.avatar_url
 
     session.add(user)
     session.commit()
     session.refresh(user)
     return user
+
+
+@app.get("/locations/batch", response_model=list[LocationRead])
+async def get_batch_locations(
+    session: Annotated[Session, Depends(get_session)],
+    user_ids: Annotated[str, Query(description="Comma-separated list of user IDs")],
+):
+    # Parse comma-separated user IDs
+    try:
+        user_id_list = [int(id.strip()) for id in user_ids.split(",") if id.strip()]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid user IDs format")
+
+    if not user_id_list:
+        raise HTTPException(status_code=400, detail="At least one user ID is required")
+
+    # Get latest location for each user
+    locations = []
+    for user_id in user_id_list:
+        statement = (
+            select(Location)
+            .where(Location.user_id == user_id)
+            .order_by(desc(Location.timestamp))
+            .limit(1)
+        )
+        location = session.exec(statement).first()
+        if location:
+            locations.append(location)
+
+    return locations
 
 
 @app.post("/locations/", response_model=LocationRead)
