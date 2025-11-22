@@ -2,7 +2,6 @@ import math
 import uuid
 from datetime import datetime, timezone
 from typing import Annotated, Optional
-from datetime import datetime
 
 from sqlmodel import Field, Session, SQLModel, create_engine
 from pydantic import field_validator

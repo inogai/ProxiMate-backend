@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from typing import Annotated, Sequence, Optional
@@ -32,7 +32,6 @@ from models import (
     ChatRoomBase,
     ChatRoomRead,
     ChatMessage,
-    ChatMessageCreate,
     ChatMessageRead,
     create_db_and_tables,
     get_session,
@@ -936,7 +935,7 @@ async def find_chatroom_between_users(
         raise HTTPException(status_code=404, detail="Chat room not found")
 
     # Convert to ChatRoomRead to handle UTC timestamp formatting
-    from models import ChatRoomRead, ensure_utc
+    from models import ChatRoomRead
 
     # Create ChatRoomRead from the chatroom object
     chatroom_read = ChatRoomRead(
