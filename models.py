@@ -1,9 +1,11 @@
 import math
 import uuid
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Optional
+from datetime import datetime
 
 from sqlmodel import Field, Session, SQLModel, create_engine
+from pydantic import field_validator
 
 
 class UserBase(SQLModel):
@@ -12,16 +14,29 @@ class UserBase(SQLModel):
     major: Annotated[str, Field(default="")]
     interests: Annotated[str, Field(default="")]
     bio: Annotated[str, Field(default="")]
-    avatar_url: Annotated[str | None, Field(default=None)] = None
+    avatar_url: Annotated[Optional[str], Field(default=None)] = None
 
 
 def get_utc_now() -> datetime:
+    """Get current UTC timestamp"""
     return datetime.now(timezone.utc)
 
 
+def ensure_utc(dt: datetime) -> datetime:
+    """Ensure datetime is in UTC"""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 class User(UserBase, table=True):
-    id: int | None = Field(default=None, primary_key=True)
+    id: Optional[int] = Field(default=None, primary_key=True)
     created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
+
+    @property
+    def created_at_utc(self) -> datetime:
+        """Get created_at as UTC datetime with timezone info"""
+        return ensure_utc(self.created_at)
 
 
 class UserCreate(UserBase):
@@ -29,17 +44,24 @@ class UserCreate(UserBase):
 
 
 class UserUpdate(SQLModel):
-    username: str | None = None
-    school: str | None = None
-    major: str | None = None
-    interests: str | None = None
-    bio: str | None = None
-    avatar_url: str | None = None
+    username: Optional[str] = None
+    school: Optional[str] = None
+    major: Optional[str] = None
+    interests: Optional[str] = None
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
 
 
 class UserRead(UserBase):
     id: int
-    created_at: datetime
+    created_at: str
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def format_datetime(cls, v):
+        if isinstance(v, datetime):
+            return ensure_utc(v).isoformat()
+        return v
 
 
 class LocationBase(SQLModel):
@@ -48,7 +70,7 @@ class LocationBase(SQLModel):
 
 
 class Location(LocationBase, table=True):
-    id: int | None = Field(default=None, primary_key=True)
+    id: Optional[int] = Field(default=None, primary_key=True)
     user_id: Annotated[int, Field(foreign_key="user.id")]
     timestamp: Annotated[datetime, Field(default_factory=get_utc_now)]
 
@@ -64,7 +86,7 @@ class LocationRead(LocationBase):
 
 
 class UserReadWithDistance(UserRead):
-    distance_km: float | None = None
+    distance_km: Optional[float] = None
 
 
 def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -94,8 +116,12 @@ DATABASE_URL = "sqlite:///proximate.db"
 engine = create_engine(DATABASE_URL)
 
 
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine)
+def create_db_and_tables(engine=None):
+    """Create database tables on the given engine or the default engine.
+    If engine is None, use the module-level engine created from DATABASE_URL.
+    """
+    db_engine = engine if engine is not None else globals().get("engine")
+    SQLModel.metadata.create_all(db_engine)
 
 
 # New models for social dining features
@@ -110,6 +136,11 @@ class Activity(ActivityBase, table=True):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
 
+    @property
+    def created_at_utc(self) -> datetime:
+        """Get created_at as UTC datetime with timezone info"""
+        return ensure_utc(self.created_at)
+
 
 class ActivityCreate(ActivityBase):
     pass
@@ -117,7 +148,14 @@ class ActivityCreate(ActivityBase):
 
 class ActivityRead(ActivityBase):
     id: str
-    created_at: datetime
+    created_at: str
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def format_datetime(cls, v):
+        if isinstance(v, datetime):
+            return ensure_utc(v).isoformat()
+        return v
 
 
 class InvitationBase(SQLModel):
@@ -136,6 +174,11 @@ class Invitation(InvitationBase, table=True):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
 
+    @property
+    def created_at_utc(self) -> datetime:
+        """Get created_at as UTC datetime with timezone info"""
+        return ensure_utc(self.created_at)
+
 
 class InvitationCreate(InvitationBase):
     pass
@@ -143,12 +186,19 @@ class InvitationCreate(InvitationBase):
 
 class InvitationRead(InvitationBase):
     id: str
-    created_at: datetime
+    created_at: str
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def format_datetime(cls, v):
+        if isinstance(v, datetime):
+            return ensure_utc(v).isoformat()
+        return v
 
 
 class ChatRoomBase(SQLModel):
-    peer_id: int
-    peer_name: str
+    user1_id: int
+    user2_id: int
     restaurant: str
 
 
@@ -156,10 +206,22 @@ class ChatRoom(ChatRoomBase, table=True):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
 
+    @property
+    def created_at_utc(self) -> datetime:
+        """Get created_at as UTC datetime with timezone info"""
+        return ensure_utc(self.created_at)
+
 
 class ChatRoomRead(ChatRoomBase):
     id: str
-    created_at: datetime
+    created_at: str
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def format_datetime(cls, v):
+        if isinstance(v, datetime):
+            return ensure_utc(v).isoformat()
+        return v
 
 
 class ChatMessageBase(SQLModel):
@@ -167,11 +229,17 @@ class ChatMessageBase(SQLModel):
     sender_id: int
     text: str
     is_mine: Annotated[bool, Field(default=False)]
+    invitation_id: Optional[str] = None
 
 
 class ChatMessage(ChatMessageBase, table=True):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     timestamp: Annotated[datetime, Field(default_factory=get_utc_now)]
+
+    @property
+    def timestamp_utc(self) -> datetime:
+        """Get timestamp as UTC datetime with timezone info"""
+        return ensure_utc(self.timestamp)
 
 
 class ChatMessageCreate(ChatMessageBase):
@@ -180,7 +248,14 @@ class ChatMessageCreate(ChatMessageBase):
 
 class ChatMessageRead(ChatMessageBase):
     id: str
-    timestamp: datetime
+    timestamp: str
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def format_datetime(cls, v):
+        if isinstance(v, datetime):
+            return ensure_utc(v).isoformat()
+        return v
 
 
 def get_session():
