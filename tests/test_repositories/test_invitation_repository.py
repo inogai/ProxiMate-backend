@@ -1,9 +1,8 @@
 """Tests for Invitation repository."""
 
-import pytest
 from sqlmodel import Session
 
-from app.models.invitation import Invitation, InvitationCreate
+from app.models.invitation import InvitationCreate
 from app.repositories.invitation_repository import InvitationRepository
 
 

@@ -1,6 +1,5 @@
 """Behavior consistency tests for new models only."""
 
-import pytest
 from sqlmodel import Session
 from datetime import datetime
 
@@ -51,9 +50,9 @@ class TestNewModelsBehavior:
         assert invitation.restaurant == "Test Restaurant"
         assert invitation.status == "pending"  # Default value
         assert invitation.ice_breakers == "[]"  # Default value
-        assert invitation.sent_by_me == False  # Default value
-        assert invitation.name_card_collected == False  # Default value
-        assert invitation.chat_opened == False  # Default value
+        assert not invitation.sent_by_me  # Default value
+        assert not invitation.name_card_collected  # Default value
+        assert not invitation.chat_opened  # Default value
         assert isinstance(invitation.id, str)
         assert isinstance(invitation.created_at, datetime)
 
@@ -90,7 +89,7 @@ class TestNewModelsBehavior:
         assert message.chat_room_id == "chatroom-123"
         assert message.sender_id == 1
         assert message.text == "Hello, world!"
-        assert message.is_mine == False  # Default value
+        assert not message.is_mine  # Default value
         assert message.invitation_id is None  # Default value
         assert isinstance(message.id, str)
         assert isinstance(message.timestamp, datetime)

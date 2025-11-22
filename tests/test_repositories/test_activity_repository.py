@@ -1,9 +1,8 @@
 """Tests for Activity repository."""
 
-import pytest
 from sqlmodel import Session
 
-from app.models.activity import Activity, ActivityCreate
+from app.models.activity import ActivityCreate
 from app.repositories.activity_repository import ActivityRepository
 
 

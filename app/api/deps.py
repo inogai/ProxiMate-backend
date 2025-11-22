@@ -1,6 +1,5 @@
 """API dependencies."""
 
-from sqlmodel import Session
 
 from app.database import get_session
 

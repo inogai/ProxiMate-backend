@@ -1,6 +1,5 @@
 """Behavior consistency tests for Activity, Invitation, and ChatRoom models."""
 
-import pytest
 from sqlmodel import Session
 from datetime import datetime
 
@@ -139,13 +138,11 @@ class TestInvitationBehaviorConsistency:
         # Compare defaults
         assert old_invitation.status == new_invitation.status == "pending"
         assert old_invitation.ice_breakers == new_invitation.ice_breakers == "[]"
-        assert old_invitation.sent_by_me == new_invitation.sent_by_me == False
+        assert old_invitation.sent_by_me == new_invitation.sent_by_me is False
         assert (
-            old_invitation.name_card_collected
-            == new_invitation.name_card_collected
-            == False
+            old_invitation.name_card_collected == new_invitation.name_card_collected is False
         )
-        assert old_invitation.chat_opened == new_invitation.chat_opened == False
+        assert old_invitation.chat_opened == new_invitation.chat_opened is False
 
 
 class TestChatRoomBehaviorConsistency:
@@ -234,8 +231,8 @@ class TestChatMessageBehaviorConsistency:
         new_message = NewChatMessage.model_validate(new_message_data)
 
         # Compare defaults
-        assert old_message.is_mine == new_message.is_mine == False
-        assert old_message.invitation_id == new_message.invitation_id == None
+        assert old_message.is_mine == new_message.is_mine is False
+        assert old_message.invitation_id == new_message.invitation_id is None
 
     def test_chatmessage_timestamp_property_consistency(self, db_session: Session):
         """Test that timestamp_utc property works consistently."""

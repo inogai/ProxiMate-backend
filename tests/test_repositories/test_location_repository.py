@@ -4,7 +4,7 @@ import pytest
 from datetime import datetime
 from sqlmodel import Session
 
-from app.models.location import Location, LocationCreate, LocationUpdate
+from app.models.location import LocationCreate, LocationUpdate
 from app.models.user import User, UserCreate
 from app.repositories.location_repository import LocationRepository
 from app.repositories.user_repository import UserRepository
