@@ -1,4 +1,5 @@
 """ChatRoom and ChatMessage-related models."""
+
 from datetime import datetime
 from typing import Annotated, Optional
 import uuid
@@ -11,6 +12,7 @@ from .base import BaseModel, get_utc_now, ensure_utc
 
 class ChatRoomBase(BaseModel):
     """Base chat room model with common fields."""
+
     user1_id: int
     user2_id: int
     restaurant: str
@@ -18,12 +20,20 @@ class ChatRoomBase(BaseModel):
 
 class ChatRoom(ChatRoomBase, table=True):
     """ChatRoom database model."""
+
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
 
 
+class ChatRoomCreate(ChatRoomBase):
+    """Schema for creating a new chat room."""
+
+    pass
+
+
 class ChatRoomRead(ChatRoomBase):
     """Schema for reading chat room data."""
+
     id: str
     created_at: str
 
@@ -37,6 +47,7 @@ class ChatRoomRead(ChatRoomBase):
 
 class ChatMessageBase(BaseModel):
     """Base chat message model with common fields."""
+
     chat_room_id: str
     sender_id: int
     text: str
@@ -46,6 +57,7 @@ class ChatMessageBase(BaseModel):
 
 class ChatMessage(ChatMessageBase, table=True):
     """ChatMessage database model."""
+
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     timestamp: Annotated[datetime, Field(default_factory=get_utc_now)]
 
@@ -57,11 +69,13 @@ class ChatMessage(ChatMessageBase, table=True):
 
 class ChatMessageCreate(ChatMessageBase):
     """Schema for creating a new chat message."""
+
     pass
 
 
 class ChatMessageRead(ChatMessageBase):
     """Schema for reading chat message data."""
+
     id: str
     timestamp: str
 
