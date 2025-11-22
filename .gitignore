@@ -8,7 +8,24 @@ wheels/
 
 # Virtual environments
 .venv
+venv/
+env/
 
-# environments
-/.env*
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Log files
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
 
