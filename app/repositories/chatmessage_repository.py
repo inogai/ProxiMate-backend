@@ -44,12 +44,13 @@ class ChatMessageRepository(
         result = list(session.exec(statement).all())
         return result
 
-    def get_by_invitation(
-        self, session: Session, invitation_id: str
+    def get_invitation_messages(
+        self, session: Session, chat_room_id: str
     ) -> List[ChatMessage]:
-        """Get all messages related to an invitation."""
+        """Get all invitation messages in a chat room."""
         statement = select(ChatMessage).where(
-            ChatMessage.invitation_id == invitation_id
+            (ChatMessage.chat_room_id == chat_room_id)
+            & (ChatMessage.message_type == "invitation")
         )
         result = list(session.exec(statement).all())
         return result

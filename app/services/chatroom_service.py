@@ -1,10 +1,12 @@
 """ChatRoom service implementation."""
 
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from sqlmodel import Session
 
-from app.models.chatroom import ChatRoom, ChatRoomCreate
+from app.models.chatroom import ChatRoom, ChatRoomCreate, ChatMessageCreate
 from app.repositories.chatroom_repository import ChatRoomRepository
+from app.repositories.chatmessage_repository import ChatMessageRepository
+import json
 
 
 class ChatRoomService:
@@ -14,8 +16,13 @@ class ChatRoomService:
         self.session = session
         self.repository = ChatRoomRepository(session)
 
-    def create_chat_room(self, *, obj_in: ChatRoomCreate) -> ChatRoom:
-        """Create a new chat room."""
+    def create_chatroom_with_invitation(
+        self,
+        *,
+        obj_in: ChatRoomCreate,
+        invitation_data: Optional[Dict[str, Any]] = None,
+    ) -> ChatRoom:
+        """Create a new chat room with optional initial invitation message."""
         # Check if chat room already exists between these users
         existing = self.repository.get_by_users(
             self.session, obj_in.user1_id, obj_in.user2_id
@@ -25,7 +32,26 @@ class ChatRoomService:
                 f"Chat room already exists between user {obj_in.user1_id} and user {obj_in.user2_id}"
             )
 
-        return self.repository.create_with_session(self.session, obj_in=obj_in)
+        chatroom = self.repository.create_with_session(self.session, obj_in=obj_in)
+
+        # Create initial invitation message if provided and valid
+        if invitation_data and "sender_id" in invitation_data:
+            message_repo = ChatMessageRepository(self.session)
+            invitation_message = ChatMessageCreate(
+                chat_room_id=chatroom.id,
+                sender_id=invitation_data["sender_id"],
+                text="Invitation to meet up",
+                is_mine=False,
+                message_type="invitation",
+                invitation_data=json.dumps(invitation_data),
+            )
+            message_repo.create_with_session(self.session, obj_in=invitation_message)
+
+        return chatroom
+
+    def create_chat_room(self, *, obj_in: ChatRoomCreate) -> ChatRoom:
+        """Create a new chat room."""
+        return self.create_chatroom_with_invitation(obj_in=obj_in)
 
     def get_chat_room_by_id(self, chat_room_id: str) -> Optional[ChatRoom]:
         """Get chat room by ID."""
@@ -36,7 +62,7 @@ class ChatRoomService:
         return self.repository.get_multi(skip=skip, limit=limit)
 
     def update_chat_room(
-        self, *, chat_room_id: str, obj_in: dict
+        self, *, chat_room_id: str, obj_in: Dict[str, Any]
     ) -> Optional[ChatRoom]:
         """Update an existing chat room."""
         chat_room = self.repository.get(chat_room_id)

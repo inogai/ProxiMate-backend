@@ -52,7 +52,10 @@ class ChatMessageBase(BaseModel):
     sender_id: int
     text: str
     is_mine: Annotated[bool, Field(default=False)]
-    invitation_id: Optional[str] = None
+    message_type: Annotated[
+        str, Field(default="text")
+    ]  # "text", "invitation", "system"
+    invitation_data: Optional[str] = None  # JSON string for invitation card data
 
 
 class ChatMessage(ChatMessageBase, table=True):

@@ -142,3 +142,62 @@ def send_message(
         invitation_id=invitation_id,
     )
     return ChatMessageRead.model_validate(message)
+
+
+@router.put("/{message_id}/respond")
+def respond_to_invitation_message(
+    message_id: str,
+    action: str,  # "accept" or "decline"
+    chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+):
+    """Accept or decline invitation message."""
+    message = chatmessage_service.get_message_by_id(message_id)
+    if not message or message.message_type != "invitation":
+        raise HTTPException(status_code=404, detail="Invitation message not found")
+
+    # Update invitation data
+    import json
+
+    invitation_data = json.loads(message.invitation_data or "{}")
+    invitation_data["status"] = action
+
+    # Create system response message
+    response_text = (
+        f"Invitation {action}ed! Let's meet at {invitation_data['restaurant']}"
+    )
+    response_message = ChatMessageCreate(
+        chat_room_id=message.chat_room_id,
+        sender_id=message.sender_id,  # This should be the current user, but for now use sender
+        text=response_text,
+        is_mine=False,
+        message_type="system",
+    )
+    chatmessage_service.create_message(obj_in=response_message)
+
+    # Update original message
+    update_data = {"invitation_data": json.dumps(invitation_data)}
+    chatmessage_service.update_message(message_id=message_id, obj_in=update_data)
+
+    return {"status": "success", "action": action}
+
+
+@router.put("/{message_id}/collect-card")
+def collect_name_card_from_message(
+    message_id: str,
+    chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+):
+    """Collect name card from accepted invitation."""
+    message = chatmessage_service.get_message_by_id(message_id)
+    if not message or message.message_type != "invitation":
+        raise HTTPException(status_code=404, detail="Invitation message not found")
+
+    # Update invitation data
+    import json
+
+    invitation_data = json.loads(message.invitation_data or "{}")
+    invitation_data["name_card_collected"] = True
+
+    update_data = {"invitation_data": json.dumps(invitation_data)}
+    chatmessage_service.update_message(message_id=message_id, obj_in=update_data)
+
+    return {"status": "success", "collected": True}

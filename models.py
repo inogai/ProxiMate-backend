@@ -157,44 +157,6 @@ class ActivityRead(ActivityBase):
         return v
 
 
-class InvitationBase(SQLModel):
-    sender_id: int
-    receiver_id: int
-    activity_id: str
-    restaurant: str
-    status: Annotated[str, Field(default="pending")]  # pending, accepted, declined
-    ice_breakers: Annotated[str, Field(default="[]")]  # Store as JSON string
-    sent_by_me: Annotated[bool, Field(default=False)]
-    name_card_collected: Annotated[bool, Field(default=False)]
-    chat_opened: Annotated[bool, Field(default=False)]
-
-
-class Invitation(InvitationBase, table=True):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
-    created_at: Annotated[datetime, Field(default_factory=get_utc_now)]
-
-    @property
-    def created_at_utc(self) -> datetime:
-        """Get created_at as UTC datetime with timezone info"""
-        return ensure_utc(self.created_at)
-
-
-class InvitationCreate(InvitationBase):
-    pass
-
-
-class InvitationRead(InvitationBase):
-    id: str
-    created_at: str
-
-    @field_validator("created_at", mode="before")
-    @classmethod
-    def format_datetime(cls, v):
-        if isinstance(v, datetime):
-            return ensure_utc(v).isoformat()
-        return v
-
-
 class ChatRoomBase(SQLModel):
     user1_id: int
     user2_id: int
@@ -228,7 +190,10 @@ class ChatMessageBase(SQLModel):
     sender_id: int
     text: str
     is_mine: Annotated[bool, Field(default=False)]
-    invitation_id: Optional[str] = None
+    message_type: Annotated[
+        str, Field(default="text")
+    ]  # "text", "invitation", "system"
+    invitation_data: Optional[str] = None  # JSON string for invitation card data
 
 
 class ChatMessage(ChatMessageBase, table=True):

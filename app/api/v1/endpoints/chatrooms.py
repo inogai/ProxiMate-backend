@@ -1,6 +1,6 @@
 """ChatRoom API endpoints."""
 
-from typing import List
+from typing import List, Optional, Dict, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session
@@ -8,6 +8,17 @@ from sqlmodel import Session
 from app.database import get_session
 from app.models.chatroom import ChatRoomCreate, ChatRoomRead
 from app.services.chatroom_service import ChatRoomService
+from pydantic import BaseModel
+
+
+class ChatRoomCreateRequest(BaseModel):
+    """Request model for creating chat room with optional invitation."""
+
+    user1_id: int
+    user2_id: int
+    restaurant: str
+    invitation_data: Optional[Dict[str, Any]] = None
+
 
 router = APIRouter(prefix="/chatrooms", tags=["chatrooms"])
 
@@ -18,13 +29,20 @@ def get_chatroom_service(session: Session = Depends(get_session)) -> ChatRoomSer
 
 
 @router.post("/", response_model=ChatRoomRead, status_code=201)
-def create_chat_room(
-    chat_room_create: ChatRoomCreate,
+def create_chatroom_with_invitation(
+    request: ChatRoomCreateRequest,
     chatroom_service: ChatRoomService = Depends(get_chatroom_service),
 ):
-    """Create a new chat room."""
+    """Create a new chat room with optional initial invitation message."""
     try:
-        chat_room = chatroom_service.create_chat_room(obj_in=chat_room_create)
+        chat_room_create = ChatRoomCreate(
+            user1_id=request.user1_id,
+            user2_id=request.user2_id,
+            restaurant=request.restaurant,
+        )
+        chat_room = chatroom_service.create_chatroom_with_invitation(
+            obj_in=chat_room_create, invitation_data=request.invitation_data
+        )
         return ChatRoomRead.model_validate(chat_room)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

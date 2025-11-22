@@ -25,9 +25,6 @@ from models import (
     Activity,
     ActivityCreate,
     ActivityRead,
-    Invitation,
-    InvitationCreate,
-    InvitationRead,
     ChatRoom,
     ChatRoomBase,
     ChatRoomRead,
@@ -629,237 +626,14 @@ async def delete_activity(
     return {"message": "Activity deleted successfully"}
 
 
-# Invitation endpoints
-@app.get("/invitations", response_model=list[InvitationRead])
-async def get_invitations(
-    session: Annotated[Session, Depends(get_session)],
-    user_id: Annotated[int, Query(description="User ID to get invitations for")],
-):
-    # Get invitations where user is either sender or receiver
-    statement = select(Invitation).where(
-        (Invitation.sender_id == user_id) | (Invitation.receiver_id == user_id)
-    )
-    invitations = session.exec(statement).all()
-    return invitations
-
-
-@app.post("/invitations", response_model=InvitationRead)
-async def create_invitation(
-    invitation: InvitationCreate,
-    session: Annotated[Session, Depends(get_session)],
-):
-    start_time = datetime.now()
-    logger.info(
-        f"Creating invitation: sender_id={invitation.sender_id}, receiver_id={invitation.receiver_id}, activity_id={invitation.activity_id}"
-    )
-
-    try:
-        # Verify sender and receiver exist
-        sender = session.get(User, invitation.sender_id)
-        receiver = session.get(User, invitation.receiver_id)
-
-        # Handle both UUID and numeric activity IDs
-        activity = None
-        activity_id = str(invitation.activity_id)
-
-        # Try to find activity by UUID first
-        activity = session.get(Activity, activity_id)
-
-        if not sender:
-            logger.error(f"Sender not found: sender_id={invitation.sender_id}")
-            raise HTTPException(status_code=404, detail="Sender not found")
-        if not receiver:
-            logger.error(f"Receiver not found: receiver_id={invitation.receiver_id}")
-            raise HTTPException(status_code=404, detail="Receiver not found")
-        if not activity:
-            logger.error(f"Activity not found: activity_id={invitation.activity_id}")
-            raise HTTPException(status_code=404, detail="Activity not found")
-
-        logger.info(
-            f"Validation passed: sender={sender.username}, receiver={receiver.username}, activity={activity.name}"
-        )
-
-        # Check if chat room already exists between these two users
-        existing_chatroom = None
-        chatrooms = session.exec(select(ChatRoom)).all()
-        for cr in chatrooms:
-            if (
-                cr.user1_id == invitation.sender_id
-                and cr.user2_id == invitation.receiver_id
-            ) or (
-                cr.user1_id == invitation.receiver_id
-                and cr.user2_id == invitation.sender_id
-            ):
-                existing_chatroom = cr
-                break
-
-        if not existing_chatroom:
-            # Create new chat room for the pair
-            chatroom = ChatRoom(
-                user1_id=invitation.sender_id,
-                user2_id=invitation.receiver_id,
-                restaurant=invitation.restaurant,
-                created_at=get_utc_now(),
-            )
-            session.add(chatroom)
-            session.commit()
-            session.refresh(chatroom)
-        else:
-            chatroom = existing_chatroom
-
-        db_invitation = Invitation.model_validate(invitation)
-        session.add(db_invitation)
-        session.commit()
-        session.refresh(db_invitation)
-
-        # Create invitation message in the chat room
-        invitation_message = ChatMessage(
-            chat_room_id=chatroom.id,
-            sender_id=invitation.sender_id,
-            text=f"📋 Invitation sent! Activity: {activity.name}, Restaurant: {invitation.restaurant}",
-            is_mine=False,
-            timestamp=get_utc_now(),
-            invitation_id=db_invitation.id,
-        )
-        session.add(invitation_message)
-        session.commit()
-
-        duration = (datetime.now() - start_time).total_seconds()
-        logger.info(
-            f"Invitation created successfully: id={db_invitation.id}, chatroom_id={chatroom.id}, duration={duration:.3f}s"
-        )
-        return db_invitation
-
-    except HTTPException:
-        # Re-raise HTTP exceptions without additional logging
-        raise
-    except Exception as e:
-        logger.error(f"Unexpected error creating invitation: {str(e)}")
-        logger.exception("Exception details:")
-        logger.error(f"Request data: {invitation.model_dump()}")
-        raise HTTPException(
-            status_code=500, detail="Internal server error while creating invitation"
-        )
-
-
-@app.put("/invitations/{invitation_id}/accept")
-async def accept_invitation(
-    invitation_id: str,
-    session: Annotated[Session, Depends(get_session)],
-):
-    invitation = session.get(Invitation, invitation_id)
-    if not invitation:
-        raise HTTPException(status_code=404, detail="Invitation not found")
-
-    # Find existing chat room between these two users
-    chatroom = session.exec(
-        select(ChatRoom).where(
-            (
-                (ChatRoom.user1_id == invitation.sender_id)
-                & (ChatRoom.user2_id == invitation.receiver_id)
-            )
-            | (
-                (ChatRoom.user1_id == invitation.receiver_id)
-                & (ChatRoom.user2_id == invitation.sender_id)
-            )
-        )
-    ).first()
-
-    if not chatroom:
-        raise HTTPException(
-            status_code=404, detail="Chat room not found for this invitation"
-        )
-
-    # Create acceptance message in the existing chat room
-    acceptance_message = ChatMessage(
-        chat_room_id=chatroom.id,
-        sender_id=invitation.receiver_id,
-        text=f"🎉 Invitation accepted! Let's meet at {invitation.restaurant}",
-        is_mine=False,
-        timestamp=get_utc_now(),
-        invitation_id=invitation.id,
-    )
-    session.add(acceptance_message)
-
-    invitation.status = "accepted"
-    session.add(invitation)
-    session.commit()
-    session.refresh(invitation)
-    return {"status": "accepted", "id": invitation.id}
-
-
-@app.put("/invitations/{invitation_id}/decline", response_model=InvitationRead)
-async def decline_invitation(
-    invitation_id: str,
-    session: Annotated[Session, Depends(get_session)],
-):
-    invitation = session.get(Invitation, invitation_id)
-    if not invitation:
-        raise HTTPException(status_code=404, detail="Invitation not found")
-
-    invitation.status = "declined"
-    session.add(invitation)
-    session.commit()
-    session.refresh(invitation)
-    return invitation
-
-
-@app.put("/invitations/{invitation_id}/chat-opened", response_model=InvitationRead)
-async def mark_chat_opened(
-    invitation_id: str,
-    session: Annotated[Session, Depends(get_session)],
-):
-    invitation = session.get(Invitation, invitation_id)
-    if not invitation:
-        raise HTTPException(status_code=404, detail="Invitation not found")
-
-    invitation.chat_opened = True
-    session.add(invitation)
-    session.commit()
-    session.refresh(invitation)
-    return invitation
-
-
-@app.put(
-    "/invitations/{invitation_id}/collect-name-card", response_model=InvitationRead
-)
-async def collect_name_card(
-    invitation_id: str,
-    session: Annotated[Session, Depends(get_session)],
-):
-    invitation = session.get(Invitation, invitation_id)
-    if not invitation:
-        raise HTTPException(status_code=404, detail="Invitation not found")
-
-    invitation.name_card_collected = True
-    session.add(invitation)
-    session.commit()
-    session.refresh(invitation)
-    return invitation
-
-
-@app.put("/invitations/{invitation_id}/not-good-match", response_model=InvitationRead)
-async def mark_not_good_match(
-    invitation_id: str,
-    session: Annotated[Session, Depends(get_session)],
-):
-    invitation = session.get(Invitation, invitation_id)
-    if not invitation:
-        raise HTTPException(status_code=404, detail="Invitation not found")
-
-    invitation.status = "not_good_match"
-    session.add(invitation)
-    session.commit()
-    session.refresh(invitation)
-    return invitation
-
-
 # ChatRoom endpoints
-@app.post("/chatrooms", response_model=ChatRoomRead)
-async def create_chatroom(
+@app.post("/chatrooms", response_model=ChatRoomRead, status_code=201)
+async def create_chatroom_with_invitation(
     chatroom: ChatRoomBase,
     session: Annotated[Session, Depends(get_session)],
+    invitation_data: Optional[dict] = None,
 ):
+    """Create chat room with optional initial invitation message."""
     # Verify both users exist
     user1 = session.get(User, chatroom.user1_id)
     user2 = session.get(User, chatroom.user2_id)
@@ -891,6 +665,21 @@ async def create_chatroom(
     session.add(db_chatroom)
     session.commit()
     session.refresh(db_chatroom)
+
+    # Create initial invitation message if provided
+    if invitation_data:
+        invitation_message = ChatMessage(
+            chat_room_id=db_chatroom.id,
+            sender_id=invitation_data["sender_id"],
+            text="Invitation to meet up",
+            is_mine=False,
+            message_type="invitation",
+            invitation_data=json.dumps(invitation_data),
+            timestamp=get_utc_now(),
+        )
+        session.add(invitation_message)
+        session.commit()
+
     return db_chatroom
 
 
@@ -1043,15 +832,70 @@ async def send_chat_message(
         )
 
 
+@app.put("/messages/{message_id}/respond")
+async def respond_to_invitation_message(
+    message_id: str,
+    action: str,  # "accept" or "decline"
+    session: Annotated[Session, Depends(get_session)],
+):
+    """Accept or decline invitation message."""
+    message = session.get(ChatMessage, message_id)
+    if not message or message.message_type != "invitation":
+        raise HTTPException(status_code=404, detail="Invitation message not found")
+
+    # Update invitation data
+    invitation_data = json.loads(message.invitation_data or "{}")
+    invitation_data["status"] = action
+
+    # Create system response message
+    response_text = (
+        f"Invitation {action}ed! Let's meet at {invitation_data['restaurant']}"
+    )
+    response_message = ChatMessage(
+        chat_room_id=message.chat_room_id,
+        sender_id=message.sender_id,  # This should be the current user, but for now use sender
+        text=response_text,
+        is_mine=False,
+        message_type="system",
+        timestamp=get_utc_now(),
+    )
+    session.add(response_message)
+
+    # Update original message and create response
+    message.invitation_data = json.dumps(invitation_data)
+    session.add(message)
+    session.commit()
+
+    return {"status": "success", "action": action}
+
+
+@app.put("/messages/{message_id}/collect-card")
+async def collect_name_card_from_message(
+    message_id: str,
+    session: Annotated[Session, Depends(get_session)],
+):
+    """Collect name card from accepted invitation."""
+    message = session.get(ChatMessage, message_id)
+    if not message or message.message_type != "invitation":
+        raise HTTPException(status_code=404, detail="Invitation message not found")
+
+    # Update invitation data
+    invitation_data = json.loads(message.invitation_data or "{}")
+    invitation_data["name_card_collected"] = True
+
+    message.invitation_data = json.dumps(invitation_data)
+    session.add(message)
+    session.commit()
+
+    return {"status": "success", "collected": True}
+
+
 @app.get("/visualize", response_class=HTMLResponse)
 async def visualize_db(session: Annotated[Session, Depends(get_session)]):
     # Get all data
     users = session.exec(select(User)).all()
     locations = session.exec(select(Location).order_by(desc(Location.timestamp))).all()
     activities = session.exec(select(Activity)).all()
-    invitations = session.exec(
-        select(Invitation).order_by(desc(Invitation.created_at))
-    ).all()
     chatrooms = session.exec(select(ChatRoom)).all()
     chat_messages = session.exec(
         select(ChatMessage).order_by(desc(ChatMessage.timestamp))
@@ -1086,7 +930,6 @@ async def visualize_db(session: Annotated[Session, Depends(get_session)]):
             <p><strong>Total Users:</strong> {len(users)}</p>
             <p><strong>Total Locations:</strong> {len(locations)}</p>
             <p><strong>Total Activities:</strong> {len(activities)}</p>
-            <p><strong>Total Invitations:</strong> {len(invitations)}</p>
             <p><strong>Total Chat Rooms:</strong> {len(chatrooms)}</p>
             <p><strong>Total Chat Messages:</strong> {len(chat_messages)}</p>
         </div>
@@ -1096,10 +939,7 @@ async def visualize_db(session: Annotated[Session, Depends(get_session)]):
         
         <h2>Activities ({len(activities)})</h2>
         {generate_activities_table(activities) if activities else '<p class="empty">No activities found in database.</p>'}
-        
-        <h2>Invitations ({len(invitations)})</h2>
-        {generate_invitations_table(invitations) if invitations else '<p class="empty">No invitations found in database.</p>'}
-        
+
         <h2>Chat Rooms ({len(chatrooms)})</h2>
         {generate_chatrooms_table(chatrooms) if chatrooms else '<p class="empty">No chat rooms found in database.</p>'}
         
@@ -1208,50 +1048,6 @@ def generate_activities_table(activities: Sequence[Activity]) -> str:
                 <th>ID</th>
                 <th>Name</th>
                 <th>Description</th>
-                <th>Created At</th>
-            </tr>
-        </thead>
-        <tbody>
-            {rows}
-        </tbody>
-    </table>
-    """
-
-
-def generate_invitations_table(invitations: Sequence[Invitation]) -> str:
-    rows = ""
-    for invitation in invitations:
-        status_class = f"status-{invitation.status}" if invitation.status else ""
-        rows += f"""
-        <tr class="{status_class}">
-            <td>{invitation.id}</td>
-            <td>{invitation.sender_id}</td>
-            <td>{invitation.receiver_id}</td>
-            <td>{invitation.activity_id}</td>
-            <td>{invitation.restaurant}</td>
-            <td>{invitation.status}</td>
-            <td>{invitation.ice_breakers}</td>
-            <td>{invitation.sent_by_me}</td>
-            <td>{invitation.name_card_collected}</td>
-            <td>{invitation.chat_opened}</td>
-            <td>{invitation.created_at}</td>
-        </tr>
-        """
-
-    return f"""
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Sender ID</th>
-                <th>Receiver ID</th>
-                <th>Activity ID</th>
-                <th>Restaurant</th>
-                <th>Status</th>
-                <th>Ice Breakers</th>
-                <th>Sent by Me</th>
-                <th>Name Card Collected</th>
-                <th>Chat Opened</th>
                 <th>Created At</th>
             </tr>
         </thead>
