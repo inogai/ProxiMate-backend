@@ -14,7 +14,7 @@ class TestUserRepository:
         """Test creating a new user."""
         repo = UserRepository(db_session)
         user_create = UserCreate(
-            username="testuser",
+            displayname="testuser",
             school="Test University",
             major="Computer Science",
             interests="",
@@ -24,7 +24,7 @@ class TestUserRepository:
         user = repo.create(obj_in=user_create)
 
         assert user.id is not None
-        assert user.username == "testuser"
+        assert user.displayname == "testuser"
         assert user.school == "Test University"
         assert user.major == "Computer Science"
         assert user.interests == ""  # default value
@@ -39,17 +39,17 @@ class TestUserRepository:
 
         assert user is not None
         assert user.id == sample_user.id
-        assert user.username == sample_user.username
+        assert user.displayname == sample_user.displayname
 
     def test_get_user_by_username(self, db_session: Session, sample_user: User):
         """Test getting a user by username."""
         repo = UserRepository(db_session)
 
-        user = repo.get_by_username(sample_user.username)
+        user = repo.get_by_username(sample_user.displayname)
 
         assert user is not None
         assert user.id == sample_user.id
-        assert user.username == sample_user.username
+        assert user.displayname == sample_user.displayname
 
     def test_get_user_by_username_not_found(self, db_session: Session):
         """Test getting a user by username when it doesn't exist."""
@@ -63,7 +63,7 @@ class TestUserRepository:
         """Test checking if username exists when it does."""
         repo = UserRepository(db_session)
 
-        exists = repo.exists_by_username(sample_user.username)
+        exists = repo.exists_by_username(sample_user.displayname)
 
         assert exists is True
 
@@ -79,7 +79,7 @@ class TestUserRepository:
         """Test get_or_create with existing user."""
         repo = UserRepository(db_session)
         user_create = UserCreate(
-            username=sample_user.username,
+            displayname=sample_user.displayname,
             school="New School",
             major="New Major",
             interests="",
@@ -89,14 +89,14 @@ class TestUserRepository:
         user = repo.get_by_username_or_create(obj_in=user_create)
 
         assert user.id == sample_user.id
-        assert user.username == sample_user.username
+        assert user.displayname == sample_user.displayname
         # Should return existing user, not create a new one
 
     def test_get_by_username_or_create_new(self, db_session: Session):
         """Test get_or_create with new user."""
         repo = UserRepository(db_session)
         user_create = UserCreate(
-            username="newuser",
+            displayname="newuser",
             school="New School",
             major="New Major",
             interests="",
@@ -106,7 +106,7 @@ class TestUserRepository:
         user = repo.get_by_username_or_create(obj_in=user_create)
 
         assert user.id is not None
-        assert user.username == "newuser"
+        assert user.displayname == "newuser"
         assert user.school == "New School"
         assert user.major == "New Major"
 
@@ -141,7 +141,7 @@ class TestUserRepository:
         assert updated_user.interests == "Updated interests"
         assert updated_user.bio == "Updated bio"
         # Other fields should remain unchanged
-        assert updated_user.username == sample_user.username
+        assert updated_user.displayname == sample_user.displayname
 
     def test_delete_user(self, db_session: Session, sample_user: User):
         """Test deleting a user."""

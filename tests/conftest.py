@@ -66,7 +66,7 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 def sample_user_data():
     """Sample user data for testing."""
     return {
-        "username": "testuser",
+        "displayname": "testuser",
         "school": "Test University",
         "major": "Computer Science",
         "interests": "Programming, AI",
@@ -78,9 +78,11 @@ def sample_user_data():
 def sample_user(db_session: Session):
     """Create a sample user in the database."""
     user = User(
-        username="testuser",
+        displayname="testuser",
         school="Test University",
-        major="Computer Science"
+        major="Computer Science",
+        interests="",
+        bio=""
     )
     db_session.add(user)
     db_session.commit()
@@ -105,7 +107,7 @@ def sample_activity(db_session: Session):
 def sample_users(db_session: Session):
     """Create multiple sample users for testing."""
     users = [
-        User(username=f"user{i}", school=f"School {i}", major=f"Major {i}")
+        User(displayname=f"user{i}", school=f"School {i}", major=f"Major {i}", interests="", bio="")
         for i in range(1, 6)
     ]
     for user in users:

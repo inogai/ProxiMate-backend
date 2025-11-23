@@ -10,7 +10,7 @@ from .base import BaseModel, get_utc_now, ensure_utc
 
 class UserBase(BaseModel):
     """Base user model with common fields."""
-    username: Annotated[str, Field(index=True, unique=True)]
+    displayname: Annotated[str, Field(index=True)]
     school: Annotated[str, Field(default="")]
     major: Annotated[str, Field(default="")]
     interests: Annotated[str, Field(default="")]
@@ -31,7 +31,7 @@ class UserCreate(UserBase):
 
 class UserUpdate(BaseModel):
     """Schema for updating user information."""
-    username: Optional[str] = None
+    displayname: Optional[str] = None
     school: Optional[str] = None
     major: Optional[str] = None
     interests: Optional[str] = None

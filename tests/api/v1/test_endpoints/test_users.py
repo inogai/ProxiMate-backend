@@ -11,7 +11,7 @@ class TestUserAPI:
     def test_create_user(self, client):
         """Test creating a user via API."""
         user_data = {
-            "username": "apiuser",
+            "displayname": "apiuser",
             "school": "API University",
             "major": "API Science",
             "interests": "API development",
@@ -22,7 +22,7 @@ class TestUserAPI:
 
         assert response.status_code == 201
         data = response.json()
-        assert data["username"] == "apiuser"
+        assert data["displayname"] == "apiuser"
         assert data["school"] == "API University"
         assert data["major"] == "API Science"
         assert data["interests"] == "API development"
@@ -30,22 +30,28 @@ class TestUserAPI:
         assert "id" in data
         assert "created_at" in data
 
-    def test_create_user_duplicate_username(self, client, sample_user):
-        """Test creating a user with duplicate username."""
+    def test_create_user_duplicate_displayname(self, client, sample_user):
+        """Test creating a user with duplicate displayname (should work since uniqueness removed)."""
         user_data = {
-            "username": sample_user.username,  # Duplicate
+            "displayname": sample_user.displayname,  # Duplicate
             "school": "Different School",
-            "major": "Different Major"
+            "major": "Different Major",
+            "interests": "",
+            "bio": ""
         }
 
         response = client.post("/api/v1/users/", json=user_data)
 
-        assert response.status_code == 400
-        assert "already exists" in response.json()["detail"]
+        # Should succeed since uniqueness is removed
+        assert response.status_code == 201
+        data = response.json()
+        assert data["displayname"] == sample_user.displayname
+        assert data["school"] == "Different School"
+        assert data["major"] == "Different Major"
 
     def test_create_user_invalid_data(self, client):
         """Test creating a user with invalid data."""
-        # Missing required username
+        # Missing required displayname
         user_data = {
             "school": "Some School"
         }
@@ -67,7 +73,7 @@ class TestUserAPI:
         # Check each user has expected fields
         for user in data:
             assert "id" in user
-            assert "username" in user
+            assert "displayname" in user
             assert "school" in user
             assert "created_at" in user
 
@@ -93,7 +99,7 @@ class TestUserAPI:
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == sample_user.id
-        assert data["username"] == sample_user.username
+        assert data["displayname"] == sample_user.displayname
 
     def test_get_user_by_id_not_found(self, client):
         """Test getting a user by ID when it doesn't exist."""
@@ -104,12 +110,12 @@ class TestUserAPI:
 
     def test_get_user_by_username(self, client, sample_user):
         """Test getting a user by username."""
-        response = client.get(f"/api/v1/users/username/{sample_user.username}")
+        response = client.get(f"/api/v1/users/username/{sample_user.displayname}")
 
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == sample_user.id
-        assert data["username"] == sample_user.username
+        assert data["displayname"] == sample_user.displayname
 
     def test_get_user_by_username_not_found(self, client):
         """Test getting a user by username when it doesn't exist."""
@@ -130,21 +136,23 @@ class TestUserAPI:
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == sample_user.id
-        assert data["username"] == sample_user.username
+        assert data["displayname"] == sample_user.displayname
         assert data["interests"] == "Updated interests"
         assert data["bio"] == "Updated biography"
 
-    def test_update_user_username_conflict(self, client, sample_user, sample_users):
-        """Test updating a user with conflicting username."""
+    def test_update_user_displayname_no_conflict(self, client, sample_user, sample_users):
+        """Test updating a user with duplicate displayname (should work since uniqueness removed)."""
         another_user = sample_users[1]
         update_data = {
-            "username": another_user.username  # Conflict
+            "displayname": another_user.displayname  # No conflict since uniqueness removed
         }
 
         response = client.put(f"/api/v1/users/{sample_user.id}", json=update_data)
 
-        assert response.status_code == 400
-        assert "already exists" in response.json()["detail"]
+        # Should succeed since uniqueness is removed
+        assert response.status_code == 200
+        data = response.json()
+        assert data["displayname"] == another_user.displayname
 
     def test_update_user_not_found(self, client):
         """Test updating a user that doesn't exist."""
@@ -177,9 +185,11 @@ class TestUserAPI:
     def test_get_or_create_user_existing(self, client, sample_user):
         """Test get_or_create with existing user."""
         user_data = {
-            "username": sample_user.username,
+            "displayname": sample_user.displayname,
             "school": "Different School",
-            "major": "Different Major"
+            "major": "Different Major",
+            "interests": "",
+            "bio": ""
         }
 
         response = client.post("/api/v1/users/get-or-create", json=user_data)
@@ -187,21 +197,23 @@ class TestUserAPI:
         assert response.status_code == 201  # Or 200? Let me check implementation
         data = response.json()
         assert data["id"] == sample_user.id
-        assert data["username"] == sample_user.username
+        assert data["displayname"] == sample_user.displayname
 
     def test_get_or_create_user_new(self, client):
         """Test get_or_create with new user."""
         user_data = {
-            "username": "getorcreateuser",
+            "displayname": "getorcreateuser",
             "school": "Get Or Create University",
-            "major": "Get Or Create Major"
+            "major": "Get Or Create Major",
+            "interests": "",
+            "bio": ""
         }
 
         response = client.post("/api/v1/users/get-or-create", json=user_data)
 
         assert response.status_code == 201
         data = response.json()
-        assert data["username"] == "getorcreateuser"
+        assert data["displayname"] == "getorcreateuser"
         assert data["school"] == "Get Or Create University"
         assert data["major"] == "Get Or Create Major"
         assert "id" in data
