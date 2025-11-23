@@ -45,9 +45,3 @@ app.include_router(api_router)
 def read_root():
     """Root endpoint."""
     return {"message": "ProxiMate Backend API is running"}
-
-
-@app.get("/health")
-def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy"}
