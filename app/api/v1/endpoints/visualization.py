@@ -56,7 +56,7 @@ async def visualize_db(session: Session = Depends(get_session)):
     </head>
     <body>
         <h1>ProxiMate Database Visualization</h1>
-        
+
         <div class="stats">
             <h3>Database Statistics</h3>
             <p><strong>Total Users:</strong> {len(users)}</p>
@@ -66,25 +66,25 @@ async def visualize_db(session: Session = Depends(get_session)):
             <p><strong>Total Chat Messages:</strong> {len(chat_messages)}</p>
             <p><strong>Total Invitations:</strong> {len(invitations)}</p>
         </div>
-        
+
         <h2>Users ({len(users)})</h2>
         {_generate_users_table(users) if users else '<p class="empty">No users found in database.</p>'}
-        
+
         <h2>Activities ({len(activities)})</h2>
         {_generate_activities_table(activities) if activities else '<p class="empty">No activities found in database.</p>'}
 
         <h2>Chat Rooms ({len(chatrooms)})</h2>
         {_generate_chatrooms_table(chatrooms) if chatrooms else '<p class="empty">No chat rooms found in database.</p>'}
-        
+
         <h2>Chat Messages ({len(chat_messages)})</h2>
         {_generate_chat_messages_table(chat_messages) if chat_messages else '<p class="empty">No chat messages found in database.</p>'}
-        
+
         <h2>Invitations ({len(invitations)})</h2>
         {_generate_invitations_table(invitations) if invitations else '<p class="empty">No invitations found in database.</p>'}
-        
+
         <h2>Locations ({len(locations)})</h2>
         {_generate_locations_table(locations) if locations else '<p class="empty">No locations found in database.</p>'}
-        
+
         <script>
             // Auto-refresh every 30 seconds
             setTimeout(() => location.reload(), 30000);
@@ -233,12 +233,16 @@ def _generate_chat_messages_table(messages: Sequence[ChatMessage]) -> str:
     """Generate HTML table for chat messages."""
     rows = ""
     for message in messages:
+        invitation_data_display = message.invitation_data if message.invitation_data else ""
         rows += f"""
         <tr>
             <td>{message.id}</td>
             <td>{message.chat_room_id}</td>
             <td>{message.sender_id}</td>
             <td>{message.text}</td>
+            <td>{message.message_type}</td>
+            <td>{message.invitation_id or ""}</td>
+            <td>{invitation_data_display}</td>
             <td>{message.timestamp}</td>
         </tr>
         """
@@ -251,6 +255,9 @@ def _generate_chat_messages_table(messages: Sequence[ChatMessage]) -> str:
                 <th>Chat Room ID</th>
                 <th>Sender ID</th>
                 <th>Message</th>
+                <th>Message Type</th>
+                <th>Invitation ID</th>
+                <th>Invitation Data</th>
                 <th>Timestamp</th>
             </tr>
         </thead>

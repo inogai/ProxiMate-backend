@@ -4,13 +4,21 @@ import json
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.database import get_session
 from app.models.chatroom import ChatMessageCreate, ChatMessageRead
+from app.models.invitation_message import InvitationMessageCreate, InvitationMessage
 from app.services.chatmessage_service import ChatMessageService
 from app.services.connection_service import ConnectionService
 from app.services.chatroom_service import ChatRoomService
+from app.services.invitation_message_service import InvitationMessageService
+
+class InvitationRespondRequest(BaseModel):
+    action: str  # "accept" or "decline"
+    responder_id: int
+
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -34,6 +42,13 @@ def get_chatroom_service(
 ) -> ChatRoomService:
     """Dependency to get chatroom service."""
     return ChatRoomService(session)
+
+
+def get_invitation_service(
+    session: Session = Depends(get_session),
+) -> InvitationMessageService:
+    """Dependency to get invitation message service."""
+    return InvitationMessageService(session)
 
 
 @router.post("/", response_model=ChatMessageRead, status_code=201)
@@ -251,6 +266,7 @@ def create_invitation_message(
     restaurant: str,
     ice_breakers: List[str] = [],
     chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+    session: Session = Depends(get_session),
 ):
     """Create a new invitation message."""
     # Create invitation data structure
@@ -277,16 +293,30 @@ def create_invitation_message(
         message_id=message.id, obj_in=update_data
     )
 
+    # Also create InvitationMessage record for consistency
+    invitation_message_data = InvitationMessageCreate(
+        invitation_id=invitation_id,
+        activity_id=activity_id,
+        restaurant=restaurant,
+        ice_breakers=json.dumps(ice_breakers),
+        status="pending",
+        name_card_collected=False,
+    )
+    invitation_message = InvitationMessage.model_validate(invitation_message_data)
+    session.add(invitation_message)
+    session.commit()
+    session.refresh(invitation_message)
+
     return ChatMessageRead.model_validate(updated_message)
 
 
 @router.put("/{message_id}/invitation-respond")
 def respond_to_invitation(
     message_id: str,
-    action: str,  # "accept" or "decline"
-    responder_id: int,
+    request: InvitationRespondRequest,
     chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
     chatroom_service: ChatRoomService = Depends(get_chatroom_service),
+    session: Session = Depends(get_session),
 ):
     """Respond to an invitation message."""
     message = chatmessage_service.get_message_by_id(message_id)
@@ -295,18 +325,32 @@ def respond_to_invitation(
 
     # Update invitation data
     invitation_data = json.loads(message.invitation_data or "{}")
-    invitation_data["status"] = action
+    invitation_data["status"] = request.action
+
+    # Update InvitationMessage record if it exists
+    if message.invitation_id:
+        # Find and update the InvitationMessage record
+        from sqlmodel import select
+        invitation_message = session.exec(
+            select(InvitationMessage).where(InvitationMessage.invitation_id == message.invitation_id)
+        ).first()
+        if invitation_message:
+            update_data_inv = {"status": request.action}
+            for key, value in update_data_inv.items():
+                setattr(invitation_message, key, value)
+            session.add(invitation_message)
+            session.commit()
 
     # Create response message
-    response_text = f"Invitation {action}ed!"
-    if action == "accept":
+    response_text = f"Invitation {request.action}ed!"
+    if request.action == "accept":
         response_text += f" Let's meet at {invitation_data['restaurant']}"
-    elif action == "decline":
+    elif request.action == "decline":
         response_text += " Chat room will be closed."
 
     response_message = chatmessage_service.send_message(
         chat_room_id=message.chat_room_id,
-        sender_id=responder_id,
+        sender_id=request.responder_id,
         text=response_text,
         message_type="invitation_response",
     )
@@ -316,7 +360,7 @@ def respond_to_invitation(
     chatmessage_service.update_message(message_id=message_id, obj_in=update_data)
 
     # Close chatroom if invitation was declined
-    if action == "decline":
+    if request.action == "decline":
         chatroom_service.close_chat_room(message.chat_room_id)
 
     return ChatMessageRead.model_validate(response_message)
