@@ -10,7 +10,7 @@ from .base import ensure_utc
 class UserReadWithDistance(SQLModel):
     """Schema for reading user data with distance information."""
     id: int
-    username: str
+    displayname: str
     school: str
     major: str
     interests: str

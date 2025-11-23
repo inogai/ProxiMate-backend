@@ -99,7 +99,7 @@ class LocationService:
                 if distance <= radius_km:
                     user_with_distance = UserReadWithDistance(
                         id=user.id,
-                        username=user.username,
+                        displayname=user.displayname,
                         school=user.school,
                         major=user.major,
                         interests=user.interests,
