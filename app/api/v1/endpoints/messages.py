@@ -146,7 +146,6 @@ def send_message(
     chat_room_id: str,
     sender_id: int,
     text: str,
-    is_mine: bool = False,
     invitation_id: str | None = None,
     chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
 ):
@@ -155,7 +154,6 @@ def send_message(
         chat_room_id=chat_room_id,
         sender_id=sender_id,
         text=text,
-        is_mine=is_mine,
         invitation_id=invitation_id,
     )
     return ChatMessageRead.model_validate(message)
@@ -184,7 +182,6 @@ def respond_to_invitation_message(
         chat_room_id=message.chat_room_id,
         sender_id=message.sender_id,  # This should be the current user, but for now use sender
         text=response_text,
-        is_mine=False,
         message_type="system",
     )
     chatmessage_service.create_message(obj_in=response_message)
@@ -270,7 +267,6 @@ def create_invitation_message(
         chat_room_id=chat_room_id,
         sender_id=sender_id,
         text=f"Invitation to {restaurant}",
-        is_mine=True,
         invitation_id=invitation_id,
         message_type="invitation",
     )
@@ -312,7 +308,6 @@ def respond_to_invitation(
         chat_room_id=message.chat_room_id,
         sender_id=responder_id,
         text=response_text,
-        is_mine=False,
         message_type="invitation_response",
     )
 

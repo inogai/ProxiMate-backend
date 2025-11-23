@@ -61,7 +61,6 @@ class ChatMessageService:
         chat_room_id: str,
         sender_id: int,
         text: str,
-        is_mine: bool = False,
         invitation_id: Optional[str] = None,
         message_type: str = "text",
     ) -> ChatMessage:
@@ -70,7 +69,6 @@ class ChatMessageService:
             chat_room_id=chat_room_id,
             sender_id=sender_id,
             text=text,
-            is_mine=is_mine,
             invitation_id=invitation_id,
             message_type=message_type,
         )

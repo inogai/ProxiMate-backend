@@ -239,7 +239,6 @@ def _generate_chat_messages_table(messages: Sequence[ChatMessage]) -> str:
             <td>{message.chat_room_id}</td>
             <td>{message.sender_id}</td>
             <td>{message.text}</td>
-            <td>{message.is_mine}</td>
             <td>{message.timestamp}</td>
         </tr>
         """
@@ -252,7 +251,6 @@ def _generate_chat_messages_table(messages: Sequence[ChatMessage]) -> str:
                 <th>Chat Room ID</th>
                 <th>Sender ID</th>
                 <th>Message</th>
-                <th>Is Mine</th>
                 <th>Timestamp</th>
             </tr>
         </thead>

@@ -41,7 +41,6 @@ class ChatRoomService:
                 chat_room_id=chatroom.id,
                 sender_id=invitation_data["sender_id"],
                 text="Invitation to meet up",
-                is_mine=False,
                 message_type="invitation",
                 invitation_data=json.dumps(invitation_data),
             )

@@ -52,7 +52,6 @@ class ChatMessageBase(BaseModel):
     chat_room_id: str
     sender_id: int
     text: str
-    is_mine: Annotated[bool, Field(default=False)]
     message_type: Annotated[
         str, Field(default="text")
     ]  # "text", "invitation", "system", "invitation_response"

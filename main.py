@@ -36,7 +36,7 @@ from models import (
     get_utc_now,
     ensure_utc,
 )
-from sqlmodel import Session, select, desc, Field, SQLModel
+from sqlmodel import Session, select, desc, SQLModel
 from urllib.parse import urlparse
 
 # Configure loguru logging
@@ -672,7 +672,6 @@ async def create_chatroom_with_invitation(
             chat_room_id=db_chatroom.id,
             sender_id=invitation_data["sender_id"],
             text="Invitation to meet up",
-            is_mine=False,
             message_type="invitation",
             invitation_data=json.dumps(invitation_data),
             timestamp=get_utc_now(),
@@ -773,7 +772,6 @@ async def get_chat_messages(
 class ChatMessageCreateRequest(SQLModel):
     sender_id: int
     text: str
-    is_mine: Annotated[bool, Field(default=False)]
 
 
 @app.post("/chatrooms/{chatroom_id}/messages", response_model=ChatMessageRead)
@@ -806,7 +804,6 @@ async def send_chat_message(
                 "chat_room_id": chatroom_id,
                 "sender_id": message.sender_id,
                 "text": message.text,
-                "is_mine": message.is_mine,
             }
         )
         session.add(db_message)
@@ -855,7 +852,6 @@ async def respond_to_invitation_message(
         chat_room_id=message.chat_room_id,
         sender_id=message.sender_id,  # This should be the current user, but for now use sender
         text=response_text,
-        is_mine=False,
         message_type="system",
         timestamp=get_utc_now(),
     )
@@ -1098,7 +1094,6 @@ def generate_chat_messages_table(messages: Sequence[ChatMessage]) -> str:
             <td>{message.chat_room_id}</td>
             <td>{message.sender_id}</td>
             <td>{message.text}</td>
-            <td>{message.is_mine}</td>
             <td>{message.timestamp}</td>
         </tr>
         """
