@@ -1,5 +1,6 @@
 """ChatMessage API endpoints."""
 
+import json
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,6 +9,8 @@ from sqlmodel import Session
 from app.database import get_session
 from app.models.chatroom import ChatMessageCreate, ChatMessageRead
 from app.services.chatmessage_service import ChatMessageService
+from app.services.connection_service import ConnectionService
+from app.services.chatroom_service import ChatRoomService
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -17,6 +20,20 @@ def get_chatmessage_service(
 ) -> ChatMessageService:
     """Dependency to get chat message service."""
     return ChatMessageService(session)
+
+
+def get_connection_service(
+    session: Session = Depends(get_session),
+) -> ConnectionService:
+    """Dependency to get connection service."""
+    return ConnectionService(session)
+
+
+def get_chatroom_service(
+    session: Session = Depends(get_session),
+) -> ChatRoomService:
+    """Dependency to get chatroom service."""
+    return ChatRoomService(session)
 
 
 @router.post("/", response_model=ChatMessageRead, status_code=201)
@@ -156,8 +173,6 @@ def respond_to_invitation_message(
         raise HTTPException(status_code=404, detail="Invitation message not found")
 
     # Update invitation data
-    import json
-
     invitation_data = json.loads(message.invitation_data or "{}")
     invitation_data["status"] = action
 
@@ -185,19 +200,128 @@ def respond_to_invitation_message(
 def collect_name_card_from_message(
     message_id: str,
     chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+    connection_service: ConnectionService = Depends(get_connection_service),
 ):
-    """Collect name card from accepted invitation."""
+    """Collect name card from accepted invitation and create connection."""
     message = chatmessage_service.get_message_by_id(message_id)
     if not message or message.message_type != "invitation":
         raise HTTPException(status_code=404, detail="Invitation message not found")
 
     # Update invitation data
-    import json
-
     invitation_data = json.loads(message.invitation_data or "{}")
     invitation_data["name_card_collected"] = True
 
     update_data = {"invitation_data": json.dumps(invitation_data)}
     chatmessage_service.update_message(message_id=message_id, obj_in=update_data)
 
+    # Create connection between users
+    try:
+        # Get the other user from chat room (simplified - in real app you'd get from chat room)
+        # For demo, we'll assume the current user is the receiver and sender is the other user
+        invitation_id = invitation_data.get("invitation_id")
+        if invitation_id:
+            # This is simplified - you'd need to get both user IDs properly
+            # For now, we'll create a placeholder connection
+            connection = connection_service.create_connection(
+                user1_id=message.sender_id,  # Sender
+                user2_id=1,  # Current user (simplified - should come from auth)
+                invitation_id=invitation_id,
+            )
+            return {
+                "status": "success",
+                "collected": True,
+                "connection_created": True,
+                "connection_id": connection.id,
+            }
+    except Exception as e:
+        # Connection creation failed but name card was collected
+        return {
+            "status": "success",
+            "collected": True,
+            "connection_created": False,
+            "error": str(e),
+        }
+
     return {"status": "success", "collected": True}
+
+
+@router.post("/invitation", response_model=ChatMessageRead, status_code=201)
+def create_invitation_message(
+    chat_room_id: str,
+    sender_id: int,
+    invitation_id: str,
+    activity_id: str,
+    restaurant: str,
+    ice_breakers: List[str] = [],
+    chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+):
+    """Create a new invitation message."""
+    # Create invitation data structure
+    invitation_json = {
+        "invitation_id": invitation_id,
+        "activity_id": activity_id,
+        "restaurant": restaurant,
+        "ice_breakers": ice_breakers,
+        "status": "pending",
+        "name_card_collected": False,
+    }
+
+    message = chatmessage_service.send_message(
+        chat_room_id=chat_room_id,
+        sender_id=sender_id,
+        text=f"Invitation to {restaurant}",
+        is_mine=True,
+        invitation_id=invitation_id,
+        message_type="invitation",
+    )
+
+    # Update with invitation data
+    update_data = {"invitation_data": json.dumps(invitation_json)}
+    updated_message = chatmessage_service.update_message(
+        message_id=message.id, obj_in=update_data
+    )
+
+    return ChatMessageRead.model_validate(updated_message)
+
+
+@router.put("/{message_id}/invitation-respond")
+def respond_to_invitation(
+    message_id: str,
+    action: str,  # "accept" or "decline"
+    responder_id: int,
+    chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+    chatroom_service: ChatRoomService = Depends(get_chatroom_service),
+):
+    """Respond to an invitation message."""
+    message = chatmessage_service.get_message_by_id(message_id)
+    if not message or message.message_type != "invitation":
+        raise HTTPException(status_code=404, detail="Invitation message not found")
+
+    # Update invitation data
+    invitation_data = json.loads(message.invitation_data or "{}")
+    invitation_data["status"] = action
+
+    # Create response message
+    response_text = f"Invitation {action}ed!"
+    if action == "accept":
+        response_text += f" Let's meet at {invitation_data['restaurant']}"
+    elif action == "decline":
+        response_text += " Chat room will be closed."
+
+    response_message = chatmessage_service.send_message(
+        chat_room_id=message.chat_room_id,
+        sender_id=responder_id,
+        text=response_text,
+        is_mine=False,
+        message_type="invitation_response",
+    )
+
+    # Update original message
+    update_data = {"invitation_data": json.dumps(invitation_data)}
+    chatmessage_service.update_message(message_id=message_id, obj_in=update_data)
+
+    # Close chatroom if invitation was declined
+    if action == "decline":
+        chatroom_service.close_chat_room(message.chat_room_id)
+
+    return ChatMessageRead.model_validate(response_message)

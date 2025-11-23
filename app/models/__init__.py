@@ -22,7 +22,12 @@ from .combined import UserReadWithDistance
 from .activity import Activity, ActivityBase, ActivityCreate, ActivityRead
 
 # Invitation models
-from .invitation import Invitation, InvitationBase, InvitationCreate, InvitationRead
+from .invitation_message import (
+    InvitationMessage,
+    InvitationMessageBase,
+    InvitationMessageCreate,
+    InvitationMessageRead,
+)
 
 # ChatRoom models
 from .chatroom import (
@@ -62,10 +67,10 @@ __all__ = [
     "ActivityCreate",
     "ActivityRead",
     # Invitation models
-    "Invitation",
-    "InvitationBase",
-    "InvitationCreate",
-    "InvitationRead",
+    "InvitationMessage",
+    "InvitationMessageBase",
+    "InvitationMessageCreate",
+    "InvitationMessageRead",
     # ChatRoom models
     "ChatRoom",
     "ChatRoomBase",

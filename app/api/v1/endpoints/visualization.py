@@ -6,7 +6,14 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select, desc
 
 from app.database import get_session
-from app.models import User, Location, Activity, ChatRoom, ChatMessage, Invitation
+from app.models import (
+    User,
+    Location,
+    Activity,
+    ChatRoom,
+    ChatMessage,
+    InvitationMessage,
+)
 
 router = APIRouter()
 
@@ -23,7 +30,7 @@ async def visualize_db(session: Session = Depends(get_session)):
         select(ChatMessage).order_by(desc(ChatMessage.timestamp))
     ).all()
     invitations = session.exec(
-        select(Invitation).order_by(desc(Invitation.created_at))
+        select(InvitationMessage).order_by(desc(InvitationMessage.created_at))
     ).all()
 
     # Generate HTML
@@ -256,7 +263,7 @@ def _generate_chat_messages_table(messages: Sequence[ChatMessage]) -> str:
     """
 
 
-def _generate_invitations_table(invitations: Sequence[Invitation]) -> str:
+def _generate_invitations_table(invitations: Sequence[InvitationMessage]) -> str:
     """Generate HTML table for invitations."""
     rows = ""
     for invitation in invitations:
@@ -268,16 +275,15 @@ def _generate_invitations_table(invitations: Sequence[Invitation]) -> str:
         rows += f"""
         <tr class="{status_class}">
             <td>{invitation.id}</td>
-            <td>{invitation.sender_id}</td>
-            <td>{invitation.receiver_id}</td>
+            <td>{invitation.invitation_id}</td>
             <td>{invitation.activity_id}</td>
             <td>{invitation.restaurant}</td>
             <td>{invitation.status}</td>
             <td>{invitation.ice_breakers}</td>
-            <td>{invitation.sent_by_me}</td>
             <td>{invitation.name_card_collected}</td>
-            <td>{invitation.chat_opened}</td>
+            <td>{invitation.response_deadline}</td>
             <td>{invitation.created_at}</td>
+            <td>{invitation.updated_at}</td>
         </tr>
         """
 
@@ -286,16 +292,15 @@ def _generate_invitations_table(invitations: Sequence[Invitation]) -> str:
         <thead>
             <tr>
                 <th>ID</th>
-                <th>Sender ID</th>
-                <th>Receiver ID</th>
+                <th>Invitation ID</th>
                 <th>Activity ID</th>
                 <th>Restaurant</th>
                 <th>Status</th>
                 <th>Ice Breakers</th>
-                <th>Sent by Me</th>
                 <th>Name Card Collected</th>
-                <th>Chat Opened</th>
+                <th>Response Deadline</th>
                 <th>Created At</th>
+                <th>Updated At</th>
             </tr>
         </thead>
         <tbody>

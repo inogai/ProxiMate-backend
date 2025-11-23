@@ -16,6 +16,7 @@ class ChatRoomBase(BaseModel):
     user1_id: int
     user2_id: int
     restaurant: str
+    is_closed: Annotated[bool, Field(default=False)]
 
 
 class ChatRoom(ChatRoomBase, table=True):
@@ -54,8 +55,11 @@ class ChatMessageBase(BaseModel):
     is_mine: Annotated[bool, Field(default=False)]
     message_type: Annotated[
         str, Field(default="text")
-    ]  # "text", "invitation", "system"
-    invitation_data: Optional[str] = None  # JSON string for invitation card data
+    ]  # "text", "invitation", "system", "invitation_response"
+    invitation_id: Optional[str] = None  # Reference to invitation
+    invitation_data: Optional[str] = (
+        None  # JSON string for invitation card data (legacy)
+    )
 
 
 class ChatMessage(ChatMessageBase, table=True):

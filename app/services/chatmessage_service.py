@@ -63,6 +63,7 @@ class ChatMessageService:
         text: str,
         is_mine: bool = False,
         invitation_id: Optional[str] = None,
+        message_type: str = "text",
     ) -> ChatMessage:
         """Send a message in a chat room."""
         message_data = ChatMessageCreate(
@@ -71,5 +72,6 @@ class ChatMessageService:
             text=text,
             is_mine=is_mine,
             invitation_id=invitation_id,
+            message_type=message_type,
         )
         return self.create_message(obj_in=message_data)

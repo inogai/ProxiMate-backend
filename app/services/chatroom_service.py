@@ -51,6 +51,9 @@ class ChatRoomService:
 
     def create_chat_room(self, *, obj_in: ChatRoomCreate) -> ChatRoom:
         """Create a new chat room."""
+        # Ensure is_closed is set
+        if not hasattr(obj_in, "is_closed"):
+            obj_in.is_closed = False
         return self.create_chatroom_with_invitation(obj_in=obj_in)
 
     def get_chat_room_by_id(self, chat_room_id: str) -> Optional[ChatRoom]:
@@ -89,6 +92,12 @@ class ChatRoomService:
         """Get all chat rooms for a specific restaurant."""
         return self.repository.get_by_restaurant(self.session, restaurant)
 
+    def close_chat_room(self, chat_room_id: str) -> Optional[ChatRoom]:
+        """Close a chat room (mark as closed)."""
+        return self.update_chat_room(
+            chat_room_id=chat_room_id, obj_in={"is_closed": True}
+        )
+
     def get_or_create_chat_room(
         self, user1_id: int, user2_id: int, restaurant: str
     ) -> ChatRoom:
@@ -98,6 +107,6 @@ class ChatRoomService:
             return existing
 
         chat_room_data = ChatRoomCreate(
-            user1_id=user1_id, user2_id=user2_id, restaurant=restaurant
+            user1_id=user1_id, user2_id=user2_id, restaurant=restaurant, is_closed=False
         )
         return self.create_chat_room(obj_in=chat_room_data)

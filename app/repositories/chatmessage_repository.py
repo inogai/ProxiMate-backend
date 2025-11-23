@@ -55,12 +55,25 @@ class ChatMessageRepository(
         result = list(session.exec(statement).all())
         return result
 
+    def get_by_invitation(
+        self, session: Session, invitation_id: str
+    ) -> List[ChatMessage]:
+        """Get all messages related to an invitation."""
+        statement = select(ChatMessage).where(
+            ChatMessage.invitation_id == invitation_id
+        )
+        result = list(session.exec(statement).all())
+        return result
+
     def get_latest_message(
         self, session: Session, chat_room_id: str
     ) -> Optional[ChatMessage]:
         """Get the latest message in a chat room."""
         statement = (
-            select(ChatMessage).where(ChatMessage.chat_room_id == chat_room_id).limit(1)
+            select(ChatMessage)
+            .where(ChatMessage.chat_room_id == chat_room_id)
+            .order_by(ChatMessage.timestamp.desc())
+            .limit(1)
         )
         result = session.exec(statement).first()
         return result
