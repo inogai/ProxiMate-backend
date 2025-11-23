@@ -104,7 +104,7 @@ def _generate_users_table(users: Sequence[User]) -> str:
         rows += f"""
         <tr>
             <td>{user.id}</td>
-            <td>{user.username}</td>
+            <td>{user.displayname}</td>
             <td>{user.school or ""}</td>
             <td>{user.major or ""}</td>
             <td>{user.interests or ""}</td>
@@ -119,7 +119,7 @@ def _generate_users_table(users: Sequence[User]) -> str:
         <thead>
             <tr>
                 <th>ID</th>
-                <th>Username</th>
+                <th>Display Name</th>
                 <th>School</th>
                 <th>Major</th>
                 <th>Interests</th>
