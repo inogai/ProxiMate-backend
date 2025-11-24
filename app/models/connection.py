@@ -1,7 +1,7 @@
 """Connection-related models."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, TypedDict
 import uuid
 
 from pydantic import field_validator
@@ -44,3 +44,9 @@ class ConnectionRead(ConnectionBase):
         if isinstance(v, datetime):
             return ensure_utc(v).isoformat()
         return v
+
+
+class TwoHopConnection(TypedDict):
+    """TypedDict for 2-hop connection results."""
+    two_hop_user_id: int
+    one_hop_user_id: int

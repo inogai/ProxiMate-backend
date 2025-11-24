@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session
 
 from app.database import get_session
-from app.models.connection import ConnectionCreate, ConnectionRead
+from app.models.connection import ConnectionCreate, ConnectionRead, TwoHopConnection
 from app.services.connection_service import ConnectionService
 
 router = APIRouter(prefix="/connections", tags=["connections"])
@@ -103,7 +103,7 @@ def check_if_connected(
 def get_1hop_connections(
     user_id: int,
     connection_service: ConnectionService = Depends(get_connection_service),
-):
+) -> list[ConnectionRead]:
     """Get 1-hop connections (accepted) for a user."""
     connections = connection_service.get_user_connections_accepted(user_id)
     return [ConnectionRead.model_validate(connection) for connection in connections]
@@ -113,10 +113,10 @@ def get_1hop_connections(
 def get_2hop_connections(
     user_id: int,
     connection_service: ConnectionService = Depends(get_connection_service),
-):
+) -> list[TwoHopConnection]:
     """Get 2-hop user IDs for a user."""
-    user_ids = connection_service.get_2hop_user_ids(user_id)
-    return {"two_hop_users": user_ids}
+    connections = connection_service.get_2hop_user_ids(user_id)
+    return connections
 
 
 @router.get("/pending/{user_id}")

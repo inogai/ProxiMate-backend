@@ -13,6 +13,7 @@ from app.models import (
     ChatRoom,
     ChatMessage,
     InvitationMessage,
+    Connection,
 )
 
 router = APIRouter()
@@ -32,6 +33,7 @@ async def visualize_db(session: Session = Depends(get_session)):
     invitations = session.exec(
         select(InvitationMessage).order_by(desc(InvitationMessage.created_at))
     ).all()
+    connections = session.exec(select(Connection)).all()
 
     # Generate HTML
     html_content = f"""
@@ -65,6 +67,7 @@ async def visualize_db(session: Session = Depends(get_session)):
             <p><strong>Total Chat Rooms:</strong> {len(chatrooms)}</p>
             <p><strong>Total Chat Messages:</strong> {len(chat_messages)}</p>
             <p><strong>Total Invitations:</strong> {len(invitations)}</p>
+            <p><strong>Total Connections:</strong> {len(connections)}</p>
         </div>
 
         <h2>Users ({len(users)})</h2>
@@ -81,6 +84,9 @@ async def visualize_db(session: Session = Depends(get_session)):
 
         <h2>Invitations ({len(invitations)})</h2>
         {_generate_invitations_table(invitations) if invitations else '<p class="empty">No invitations found in database.</p>'}
+
+        <h2>Connections ({len(connections)})</h2>
+        {_generate_connections_table(connections) if connections else '<p class="empty">No connections found in database.</p>'}
 
         <h2>Locations ({len(locations)})</h2>
         {_generate_locations_table(locations) if locations else '<p class="empty">No locations found in database.</p>'}
@@ -306,6 +312,45 @@ def _generate_invitations_table(invitations: Sequence[InvitationMessage]) -> str
                 <th>Response Deadline</th>
                 <th>Created At</th>
                 <th>Updated At</th>
+            </tr>
+        </thead>
+        <tbody>
+            {rows}
+        </tbody>
+    </table>
+    """
+
+
+def _generate_connections_table(connections: Sequence[Connection]) -> str:
+    """Generate HTML table for connections."""
+    rows = ""
+    for connection in connections:
+        status_class = (
+            f"status-{connection.status}"
+            if connection.status in ["pending", "accepted", "declined"]
+            else ""
+        )
+        rows += f"""
+        <tr class="{status_class}">
+            <td>{connection.id}</td>
+            <td>{connection.user1_id}</td>
+            <td>{connection.user2_id}</td>
+            <td>{connection.invitation_id}</td>
+            <td>{connection.status}</td>
+            <td>{connection.created_at}</td>
+        </tr>
+        """
+
+    return f"""
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>User1 ID</th>
+                <th>User2 ID</th>
+                <th>Invitation ID</th>
+                <th>Status</th>
+                <th>Created At</th>
             </tr>
         </thead>
         <tbody>
