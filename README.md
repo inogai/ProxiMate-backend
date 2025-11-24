@@ -1,8 +1,10 @@
 # ProxiMate Backend
 
-FastAPI backend with DuckDB for the ProxiMate application.
+FastAPI backend for the ProxiMate application.
 
 ## Setup
+
+### Local Development
 
 1. Install dependencies with uv:
 ```bash
@@ -11,12 +13,44 @@ uv sync
 
 2. Run the application:
 ```bash
-uv run python main.py
+uv run uvicorn app.main:app --reload --port 8500
 ```
 
-Or run directly:
+### Docker - Production
+
+Run the full production stack (FastAPI + PostgreSQL):
+
 ```bash
-uv run uvicorn main:app --reload
+# First time setup
+cp .env.example .env
+# Edit .env with your configuration
+
+# Start services
+docker compose up -d
+
+# View logs
+docker compose logs -f
+
+# Stop services
+docker compose down
+
+# Stop and remove volumes (fresh start)
+docker compose down -v
+```
+
+Access the API at:
+- API: http://localhost:8500
+- API Docs: http://localhost:8500/docs
+
+### Docker - Development
+
+Run with hot reload and SQLite:
+
+```bash
+docker compose -f docker-compose.dev.yml up
+
+# Or in detached mode
+docker compose -f docker-compose.dev.yml up -d
 ```
 
 ## API Endpoints
