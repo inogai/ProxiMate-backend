@@ -1,6 +1,7 @@
 """Connection API endpoints."""
 
 from typing import List
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session
@@ -19,18 +20,24 @@ def get_connection_service(
     return ConnectionService(session)
 
 
+class ConnectionCreateRequest(BaseModel):
+    user1_id: int
+    user2_id: int
+    invitation_id: str
+    status: str = "pending"
+
+
 @router.post("/", response_model=ConnectionRead, status_code=201)
 def create_connection(
-    user1_id: int,
-    user2_id: int,
-    invitation_id: str,
+    request: ConnectionCreateRequest,
     connection_service: ConnectionService = Depends(get_connection_service),
 ):
     """Create a new connection between two users."""
     connection = connection_service.create_connection(
-        user1_id=user1_id,
-        user2_id=user2_id,
-        invitation_id=invitation_id,
+        user1_id=request.user1_id,
+        user2_id=request.user2_id,
+        invitation_id=request.invitation_id,
+        status=request.status,
     )
     return ConnectionRead.model_validate(connection)
 
@@ -90,3 +97,33 @@ def check_if_connected(
     """Check if two users are connected."""
     are_connected = connection_service.are_users_connected(user1_id, user2_id)
     return {"connected": are_connected}
+
+
+@router.get("/1hop/{user_id}")
+def get_1hop_connections(
+    user_id: int,
+    connection_service: ConnectionService = Depends(get_connection_service),
+):
+    """Get 1-hop connections (accepted) for a user."""
+    connections = connection_service.get_user_connections_accepted(user_id)
+    return [ConnectionRead.model_validate(connection) for connection in connections]
+
+
+@router.get("/2hop/{user_id}")
+def get_2hop_connections(
+    user_id: int,
+    connection_service: ConnectionService = Depends(get_connection_service),
+):
+    """Get 2-hop user IDs for a user."""
+    user_ids = connection_service.get_2hop_user_ids(user_id)
+    return {"two_hop_users": user_ids}
+
+
+@router.get("/pending/{user_id}")
+def get_pending_connections(
+    user_id: int,
+    connection_service: ConnectionService = Depends(get_connection_service),
+):
+    """Get pending connections for a user."""
+    connections = connection_service.get_user_connections_pending(user_id)
+    return [ConnectionRead.model_validate(connection) for connection in connections]

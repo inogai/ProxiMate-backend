@@ -332,3 +332,116 @@ def respond_to_invitation(
         chatroom_service.close_chat_room(message.chat_room_id)
 
     return ChatMessageRead.model_validate(response_message)
+
+
+class ConnectionRequestRequest(BaseModel):
+    chat_room_id: str
+    target_user_id: int
+    sender_id: int
+
+
+@router.post("/connection-request", response_model=ChatMessageRead, status_code=201)
+def create_connection_request(
+    request: ConnectionRequestRequest,
+    invitation_id: str | None = None,
+    chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+    connection_service: ConnectionService = Depends(get_connection_service),
+):
+    """Create a new connection request message."""
+    # Create a pending connection between users
+    connection_id = f"conn_req_{request.sender_id}_{request.target_user_id}"
+    connection = connection_service.create_connection(
+        user1_id=request.sender_id,
+        user2_id=request.target_user_id,
+        invitation_id=connection_id,
+        status="pending",
+    )
+    
+    # Create connection request data
+    request_data = {
+        "target_user_id": request.target_user_id,
+        "status": "pending",
+        "connection_id": connection.id,
+    }
+
+    message = chatmessage_service.send_message(
+        chat_room_id=request.chat_room_id,
+        sender_id=request.sender_id,
+        text="Connection Request",
+        invitation_id=invitation_id,
+        message_type="connection_request",
+    )
+
+    # Update with connection request data
+    update_data = {"invitation_data": json.dumps(request_data)}
+    _ = chatmessage_service.update_message(
+        message_id=message.id, obj_in=update_data
+    )
+
+    return ChatMessageRead.model_validate(message)
+
+
+class ConnectionRespondRequest(BaseModel):
+    action: str  # "accept" or "decline"
+    responder_id: int
+
+
+@router.put("/{message_id}/connection-respond")
+def respond_to_connection_request(
+    message_id: str,
+    request: ConnectionRespondRequest,
+    chatmessage_service: ChatMessageService = Depends(get_chatmessage_service),
+    connection_service: ConnectionService = Depends(get_connection_service),
+):
+    """Respond to a connection request message."""
+    message = chatmessage_service.get_message_by_id(message_id)
+    if not message or message.message_type != "connection_request":
+        raise HTTPException(status_code=404, detail="Connection request message not found")
+
+    # Update connection request data
+    request_data = json.loads(message.invitation_data or "{}")
+    request_data["status"] = request.action
+
+    # Update connection if accepted
+    connection_created = False
+    connection_id = None
+    
+    if request.action == "accept":
+        try:
+            # Get connection ID from request data
+            connection_id_from_request = request_data.get("connection_id")
+            
+            if connection_id_from_request:
+                # Update existing connection status to accepted
+                connection = connection_service.update_connection_status(
+                    connection_id_from_request, "accepted"
+                )
+                
+                if connection:
+                    connection_created = True
+                    connection_id = connection.id
+        except Exception:
+            # Connection update failed
+            pass
+
+    # Create response message
+    response_text = f"Connection request {request.action}ed!"
+    response_message = chatmessage_service.send_message(
+        chat_room_id=message.chat_room_id,
+        sender_id=request.responder_id,
+        text=response_text,
+        invitation_id=message.invitation_id,
+        message_type="connection_response",
+    )
+
+    # Update original message
+    update_data = {"invitation_data": json.dumps(request_data)}
+    _ = chatmessage_service.update_message(message_id=message_id, obj_in=update_data)
+
+    return {
+        "status": "success",
+        "action": request.action,
+        "connection_created": connection_created,
+        "connection_id": connection_id,
+        "response_message": ChatMessageRead.model_validate(response_message),
+    }

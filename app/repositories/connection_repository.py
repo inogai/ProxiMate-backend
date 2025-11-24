@@ -26,10 +26,11 @@ class ConnectionRepository(
         result = session.exec(statement).first()
         return result
 
-    def get_by_user(self, session: Session, user_id: int) -> List[Connection]:
-        """Get all connections for a user."""
+    def get_by_user(self, session: Session, user_id: int, status: str = "accepted") -> List[Connection]:
+        """Get all connections for a user filtered by status."""
         statement = select(Connection).where(
-            (Connection.user1_id == user_id) | (Connection.user2_id == user_id)
+            ((Connection.user1_id == user_id) | (Connection.user2_id == user_id)) &
+            (Connection.status == status)
         )
         result = list(session.exec(statement).all())
         return result
@@ -41,6 +42,30 @@ class ConnectionRepository(
         statement = select(Connection).where(Connection.invitation_id == invitation_id)
         result = session.exec(statement).first()
         return result
+
+    def get_2hop_users(self, session: Session, user_id: int) -> List[int]:
+        """Get 2-hop user IDs (users connected to direct connections, excluding self)."""
+        # Get direct connections
+        direct_connections = self.get_by_user(session, user_id, status="accepted")
+        connected_user_ids = set()
+        for conn in direct_connections:
+            connected_user_ids.add(conn.user1_id)
+            connected_user_ids.add(conn.user2_id)
+        connected_user_ids.discard(user_id)
+
+        # For each connected user, get their connections
+        two_hop_users = set()
+        for conn_user_id in connected_user_ids:
+            conn_conns = self.get_by_user(session, conn_user_id, status="accepted")
+            for c in conn_conns:
+                two_hop_users.add(c.user1_id)
+                two_hop_users.add(c.user2_id)
+
+        # Remove self and direct connections
+        two_hop_users.discard(user_id)
+        two_hop_users -= connected_user_ids
+
+        return list(two_hop_users)
 
     def create_with_session(
         self, session: Session, *, obj_in: ConnectionCreate

@@ -3,8 +3,9 @@
 
 from app.database import engine, SessionLocal
 from app.models import User, Activity
+from app.models.connection import Connection
 from sqlmodel import SQLModel
-import os
+from datetime import datetime
 
 def main():
     # Clear database
@@ -22,24 +23,26 @@ def main():
             school="University of California",
             major="Computer Science",
             interests="Hiking, Reading, Coding",
-            bio="Computer science student passionate about outdoor activities and technology."
+            bio="Computer science student passionate about outdoor activities and technology.",
+            created_at=datetime.now()
         ),
         User(
             displayname="Bob Smith",
             school="Stanford University",
             major="Engineering",
             interests="Cooking, Music, Sports",
-            bio="Engineering student who enjoys cooking and playing guitar."
+            bio="Engineering student who enjoys cooking and playing guitar.",
+            created_at=datetime.now()
         )
     ]
 
     # Sample activities
     activities = [
-        Activity(name="Hiking", description="Outdoor activity involving trails and mountains"),
-        Activity(name="Coding", description="Programming and software development sessions"),
-        Activity(name="Reading", description="Book club and reading discussions"),
-        Activity(name="Cooking", description="Recipe sharing and cooking classes"),
-        Activity(name="Music", description="Music practice and jam sessions"),
+        Activity(name="Hiking", description="Outdoor activity involving trails and mountains", created_at=datetime.now()),
+        Activity(name="Coding", description="Programming and software development sessions", created_at=datetime.now()),
+        Activity(name="Reading", description="Book club and reading discussions", created_at=datetime.now()),
+        Activity(name="Cooking", description="Recipe sharing and cooking classes", created_at=datetime.now()),
+        Activity(name="Music", description="Music practice and jam sessions", created_at=datetime.now()),
     ]
 
     print("Inserting sample data...")

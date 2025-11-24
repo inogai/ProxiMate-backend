@@ -18,6 +18,15 @@ from .location import (
 # Combined models
 from .combined import UserReadWithDistance
 
+# Connection models
+from .connection import Connection, ConnectionBase, ConnectionCreate, ConnectionRead
+
+# Chatroom models
+from .chatroom import ChatRoom, ChatRoomBase, ChatRoomCreate, ChatRoomRead
+
+# InvitationMessage models
+from .invitation_message import InvitationMessage, InvitationMessageBase, InvitationMessageCreate
+
 # Activity models
 from .activity import Activity, ActivityBase, ActivityCreate, ActivityRead
 

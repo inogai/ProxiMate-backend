@@ -16,6 +16,7 @@ class ConnectionBase(BaseModel):
     user1_id: int
     user2_id: int
     invitation_id: str  # Reference to the invitation that created this connection
+    status: str = "accepted"  # pending, accepted, declined
 
 
 class Connection(ConnectionBase, table=True):
