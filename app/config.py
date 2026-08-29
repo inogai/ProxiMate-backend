@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     port: int = 8000
 
     # CORS
-    cors_origins: list[str] = ["*"]
+    cors_origins: str = "*"
 
     # File Upload
     upload_dir: str = "uploads"
